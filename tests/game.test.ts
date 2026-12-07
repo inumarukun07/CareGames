@@ -10,186 +10,186 @@ import { accounting, highestBid, pagesFor } from '../lib/model';
 
 let store: ReturnType<typeof createStore>;
 beforeEach(() => { store = createStore(':memory:'); });
-afterEach(() => store.db.close());
+afterEach(() => store.close());
 
-function request(action: Action): Mutation {
-  const state = store.adminState();
+async function request(action: Action): Promise<Mutation> {
+  const state = await store.adminState();
   return { sessionId: state.id, lotId: state.lot?.id ?? null, version: state.version, key: randomUUID(), action };
 }
-const act = (action: Action) => store.apply(mutation.parse(request(action))).state;
+const act = async (action: Action) => (await store.apply(mutation.parse(await request(action)))).state;
 const start = (names = ['Group I', 'Group II', 'Group III', 'Group IV'], budget = 10000) =>
   act({ type: 'start', names, budget });
-const bid = (index: number, amount: number) =>
-  act({ type: 'bid', groupId: store.adminState().groups[index].id, amount });
-function sell(index = 0, amount = 2500) {
-  act({ type: 'open' });
-  bid(index, amount);
+const bid = async (index: number, amount: number) =>
+  await act({ type: 'bid', groupId: (await store.adminState()).groups[index].id, amount });
+async function sell(index = 0, amount = 2500) {
+  await act({ type: 'open' });
+  await bid(index, amount);
   return act({ type: 'close' });
 }
 
 describe('Auction state and accounting', () => {
-  it.each([2, 4, 8, 38])('starts with equal budgets and stable identities for %i groups', count => {
-    expect(store.adminState().groups).toHaveLength(4);
-    const ready = start(Array.from({ length: count }, (_, i) => 'Team ' + i));
+  it.each([2, 4, 8, 38])('starts with equal budgets and stable identities for %i groups', async count => {
+    expect((await store.adminState()).groups).toHaveLength(4);
+    const ready = await start(Array.from({ length: count }, (_, i) => 'Team ' + i));
     expect(ready.phase).toBe('READY');
     expect(ready.groups.map(group => group.balance)).toEqual(Array(count).fill(10000));
     expect(new Set(ready.groups.map(group => group.id)).size).toBe(count);
     expect(ready.lot?.number).toBe(1);
     expect(pagesFor(ready, 'LIVE')).toBe(Math.ceil(count / 4));
-    expect(() => act({ type: 'setup', budget: 50, names: ['A', 'B'] })).toThrow();
+    await expect(act({ type: 'setup', budget: 50, names: ['A', 'B'] })).rejects.toThrow();
   });
 
-  it('rejects invalid configuration and unsafe aggregates before mutation', () => {
-    const initial = store.publicState();
-    expect(() => start(['Only one'])).toThrow();
-    expect(() => start(['A', ' '])).toThrow();
-    expect(() => start(['A', 'B'], Number.MAX_SAFE_INTEGER)).toThrow(/too large/);
-    expect(() => start(['A', 'B'], 2.5)).toThrow();
-    expect(store.publicState()).toEqual(initial);
+  it('rejects invalid configuration and unsafe aggregates before mutation', async () => {
+    const initial = await store.publicState();
+    await expect(start(['Only one'])).rejects.toThrow();
+    await expect(start(['A', ' '])).rejects.toThrow();
+    await expect(start(['A', 'B'], Number.MAX_SAFE_INTEGER)).rejects.toThrow(/too large/);
+    await expect(start(['A', 'B'], 2.5)).rejects.toThrow();
+    expect(await store.publicState()).toEqual(initial);
   });
 
-  it('blocks zero and tied bids, invalid values, and ending during an auction', () => {
-    start();
-    act({ type: 'open' });
-    expect(() => act({ type: 'close' })).toThrow(/positive/);
-    expect(() => act({ type: 'end' })).toThrow(/Close the current/);
-    bid(0, 200);
-    const snapshot = bid(1, 200);
+  it('blocks zero and tied bids, invalid values, and ending during an auction', async () => {
+    await start();
+    await act({ type: 'open' });
+    await expect(act({ type: 'close' })).rejects.toThrow(/positive/);
+    await expect(act({ type: 'end' })).rejects.toThrow(/Close the current/);
+    await bid(0, 200);
+    const snapshot = await bid(1, 200);
     expect(highestBid(snapshot.groups).leaders).toHaveLength(2);
-    expect(() => act({ type: 'close' })).toThrow(/tied/);
+    await expect(act({ type: 'close' })).rejects.toThrow(/tied/);
     for (const value of [-1, 0.5, 10001, Number.MAX_SAFE_INTEGER + 1]) {
-      expect(() => bid(0, value)).toThrow();
+      await expect(bid(0, value)).rejects.toThrow();
     }
-    expect(store.adminState()).toEqual(snapshot);
-    expect(bid(1, 0).groups[0].balance).toBe(10000);
+    expect(await store.adminState()).toEqual(snapshot);
+    expect((await bid(1, 0)).groups[0].balance).toBe(10000);
   });
 
-  it('rejects stale confirmations and settles a unique highest bid only once', () => {
-    start();
-    act({ type: 'open' });
-    bid(0, 1200);
-    const stale = request({ type: 'close' });
-    bid(1, 2500);
-    expect(() => store.apply(stale)).toThrow(/changed/);
-    const close = request({ type: 'close' });
-    const first = store.apply(close);
-    const again = store.apply(close);
+  it('rejects stale confirmations and settles a unique highest bid only once', async () => {
+    await start();
+    await act({ type: 'open' });
+    await bid(0, 1200);
+    const stale = await request({ type: 'close' });
+    await bid(1, 2500);
+    await expect(store.apply(stale)).rejects.toThrow(/changed/);
+    const close = await request({ type: 'close' });
+    const first = await store.apply(close);
+    const again = await store.apply(close);
     expect(again.replayed).toBe(true);
     expect(again.appliedVersion).toBe(first.appliedVersion);
     expect(again.state).toEqual(first.state);
-    expect(() => store.apply({ ...close, key: randomUUID() })).toThrow();
-    expect(() => store.apply({ ...close, action: { type: 'reset' } })).toThrow(/already been used/);
+    await expect(store.apply({ ...close, key: randomUUID() })).rejects.toThrow();
+    await expect(store.apply({ ...close, action: { type: 'reset' } })).rejects.toThrow(/already been used/);
     expect(first.state.groups.map(group => group.balance)).toEqual([10000, 7500, 10000, 10000]);
     expect(first.state.purchases).toHaveLength(1);
     expect(first.state.event?.type).toBe('sold');
     expect(accounting(first.state)).toMatchObject({ budget: 40000, sales: 2500, remaining: 37500 });
-    expect(store.publicState()).not.toHaveProperty('audit');
+    expect(await store.publicState()).not.toHaveProperty('audit');
   });
 
-  it.each([false, true])('restores exact bids and funds on undo (advanced=%s)', advance => {
-    const ready = start();
-    act({ type: 'open' });
-    bid(0, 1700);
-    bid(1, 1100);
-    const sold = act({ type: 'close' });
+  it.each([false, true])('restores exact bids and funds on undo (advanced=%s)', async advance => {
+    const ready = await start();
+    await act({ type: 'open' });
+    await bid(0, 1700);
+    await bid(1, 1100);
+    const sold = await act({ type: 'close' });
     const saleId = sold.undo!;
     if (advance) {
-      const next = act({ type: 'next' });
+      const next = await act({ type: 'next' });
       expect(next.lot?.id).not.toBe(ready.lot?.id);
       expect(next.groups.every(group => group.bid === 0)).toBe(true);
     }
-    const undo = request({ type: 'undo', saleId });
-    const restored = store.apply(undo).state;
-    expect(store.apply(undo).replayed).toBe(true);
+    const undo = await request({ type: 'undo', saleId });
+    const restored = (await store.apply(undo)).state;
+    expect((await store.apply(undo)).replayed).toBe(true);
     expect(restored.phase).toBe('LIVE');
     expect(restored.lot).toEqual(ready.lot);
     expect(restored.groups.map(group => [group.balance, group.bid])).toEqual([[10000, 1700], [10000, 1100], [10000, 0], [10000, 0]]);
     expect(restored.purchases).toEqual([]);
     expect(restored.audit[0].reversedAt).toBeTruthy();
-    const resold = act({ type: 'close' });
+    const resold = await act({ type: 'close' });
     expect(resold.purchases[0].id).not.toBe(saleId);
     expect(resold.event?.id).not.toBe(sold.event?.id);
-    expect(act({ type: 'next' }).lot?.number).toBe(2);
+    expect((await act({ type: 'next' })).lot?.number).toBe(2);
   });
 
-  it('locks corrections after the next auction starts or after finishing', () => {
-    start();
-    const sold = sell();
-    act({ type: 'next' });
-    act({ type: 'open' });
-    expect(() => act({ type: 'undo', saleId: sold.undo! })).toThrow();
-    bid(0, 7500);
-    const second = act({ type: 'close' });
+  it('locks corrections after the next auction starts or after finishing', async () => {
+    await start();
+    const sold = await sell();
+    await act({ type: 'next' });
+    await act({ type: 'open' });
+    await expect(act({ type: 'undo', saleId: sold.undo! })).rejects.toThrow();
+    await bid(0, 7500);
+    const second = await act({ type: 'close' });
     expect(second.groups[0].balance).toBe(0);
-    const final = act({ type: 'end' });
+    const final = await act({ type: 'end' });
     expect(final.mode).toBe('SUMMARY');
     expect(final.groups.map(group => group.name)).toEqual(['Group I', 'Group II', 'Group III', 'Group IV']);
     expect(accounting(final)).toMatchObject({ budget: 40000, sales: 10000, remaining: 30000, highest: 7500 });
-    expect(() => act({ type: 'undo', saleId: second.undo! })).toThrow();
-    expect(() => act({ type: 'rename', groupId: final.groups[0].id, name: 'New' })).toThrow();
+    await expect(act({ type: 'undo', saleId: second.undo! })).rejects.toThrow();
+    await expect(act({ type: 'rename', groupId: final.groups[0].id, name: 'New' })).rejects.toThrow();
   });
 
-  it('keeps view changes independent of bidding and supports all history pages', () => {
-    start(['A', 'B']);
-    act({ type: 'open' });
-    bid(0, 10);
-    const showing = act({ type: 'presentation', mode: 'HISTORY', page: 99 });
+  it('keeps view changes independent of bidding and supports all history pages', async () => {
+    await start(['A', 'B']);
+    await act({ type: 'open' });
+    await bid(0, 10);
+    const showing = await act({ type: 'presentation', mode: 'HISTORY', page: 99 });
     expect(showing).toMatchObject({ phase: 'LIVE', mode: 'HISTORY', page: 1 });
     expect(showing.groups[0].bid).toBe(10);
-    expect(() => act({ type: 'presentation', mode: 'SUMMARY', page: 0 })).toThrow();
-    expect(act({ type: 'close' }).mode).toBe('LIVE');
+    await expect(act({ type: 'presentation', mode: 'SUMMARY', page: 0 })).rejects.toThrow();
+    expect((await act({ type: 'close' })).mode).toBe('LIVE');
     for (let index = 0; index < 8; index++) {
-      act({ type: 'next' });
-      sell(0, 10);
+      await act({ type: 'next' });
+      await sell(0, 10);
     }
-    expect(pagesFor(store.publicState(), 'HISTORY')).toBe(3);
-    expect(store.publicState().purchases).toHaveLength(9);
+    expect(pagesFor(await store.publicState(), 'HISTORY')).toBe(3);
+    expect((await store.publicState()).purchases).toHaveLength(9);
   });
 
-  it('corrects names and labels by stable ID and exports safe CSV including empty groups', () => {
-    start();
-    const sold = sell();
+  it('corrects names and labels by stable ID and exports safe CSV including empty groups', async () => {
+    await start();
+    const sold = await sell();
     const groupId = sold.groups[0].id;
-    act({ type: 'rename', groupId, name: '=Team "A"' });
-    const corrected = act({ type: 'label', target: sold.lot!.id, label: 'Special, round' });
+    await act({ type: 'rename', groupId, name: '=Team "A"' });
+    const corrected = await act({ type: 'label', target: sold.lot!.id, label: 'Special, round' });
     expect(corrected.purchases[0]).toMatchObject({ price: 2500, groupId, lot: { id: sold.lot!.id, label: 'Special, round' } });
     const csv = resultsCsv(corrected);
     expect(csv).toContain('"\'=Team ""A"""');
     expect(csv).toContain('"Lot 01 · Special, round","2500"');
     expect(csv).toContain('"Group IV","10000","10000","0","0","","",""');
-    expect(resultsCsv(act({ type: 'undo', saleId: sold.undo! }))).not.toContain('2500');
+    expect(resultsCsv(await act({ type: 'undo', saleId: sold.undo! }))).not.toContain('2500');
   });
 
-  it('isolates old game data on reset and rejects delayed writes', () => {
-    start();
-    const sold = sell();
-    const old = request({ type: 'next' });
-    const reset = act({ type: 'reset' });
+  it('isolates old game data on reset and rejects delayed writes', async () => {
+    await start();
+    const sold = await sell();
+    const old = await request({ type: 'next' });
+    const reset = await act({ type: 'reset' });
     expect(reset.version).toBeGreaterThan(sold.version);
     expect(reset.id).not.toBe(sold.id);
     expect(reset).toMatchObject({ phase: 'SETUP', lot: null, purchases: [], audit: [] });
-    expect(() => store.apply(old)).toThrow(/changed/);
-    expect(store.db.prepare('SELECT COUNT(*) AS count FROM sales WHERE session_id=?').get(sold.id)?.count).toBe(1);
+    await expect(store.apply(old)).rejects.toThrow(/changed/);
+    expect((await store.transaction(db => db.get('SELECT COUNT(*) AS count FROM sales WHERE session_id=?', sold.id), false))?.count).toBe(1);
   });
 
-  it('preserves purchases across database connections and rejects competing writes', () => {
+  it('preserves purchases across database connections and rejects competing writes', async () => {
     const path = mkdtempSync(join(tmpdir(), 'care-auction-'));
     const filename = join(path, 'auction.sqlite');
-    store.db.close();
+    await store.close();
     store = createStore(filename);
-    start();
-    act({ type: 'open' });
-    bid(0, 250);
-    const close = request({ type: 'close' });
+    await start();
+    await act({ type: 'open' });
+    await bid(0, 250);
+    const close = await request({ type: 'close' });
     const competing = createStore(filename);
     try {
-      store.apply(close);
-      expect(() => competing.apply({ ...close, key: randomUUID() })).toThrow(/changed/);
-      expect(competing.publicState().groups[0].balance).toBe(9750);
-      expect(competing.publicState().purchases).toHaveLength(1);
+      await store.apply(close);
+      await expect(competing.apply({ ...close, key: randomUUID() })).rejects.toThrow(/changed/);
+      expect((await competing.publicState()).groups[0].balance).toBe(9750);
+      expect((await competing.publicState()).purchases).toHaveLength(1);
     } finally {
-      competing.db.close();
-      store.db.close();
+      await competing.close();
+      await store.close();
       store = createStore(':memory:');
       rmSync(path, { recursive: true, force: true });
     }

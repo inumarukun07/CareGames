@@ -10,6 +10,6 @@ export default defineConfig({
     command: 'npm run dev -- --port 3100',
     url: 'http://127.0.0.1:3100/api/state',
     timeout: 120_000,
-    env: { CARE_AUCTION_E2E: '1', ADMIN_PIN: '638291', SESSION_SECRET: randomUUID() + randomUUID(), DATABASE_PATH: 'test-results/' + randomUUID() + '.sqlite' },
+    env: { DATABASE_URL: '', CARE_AUCTION_E2E: '1', ADMIN_PIN: '638291', SESSION_SECRET: randomUUID() + randomUUID(), DATABASE_PATH: 'test-results/' + randomUUID() + '.sqlite' },
   },
 });

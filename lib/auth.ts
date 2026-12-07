@@ -18,34 +18,33 @@ export function requireOrigin(request: NextRequest) {
   }
 }
 
-export function login(pin: string) {
+export async function login(pin: string) {
   const expected = process.env.ADMIN_PIN ?? '';
   if (!adminCodePattern.test(expected) || secret().length < 32) {
     throw new GameError(503, 'ADMIN_CONFIG', 'Set ADMIN_PIN and SESSION_SECRET in .env.local, then restart the server.');
   }
-  const { db, transaction } = store();
-  const token = transaction(() => {
+  const token = await store().transaction(async db => {
     const time = Date.now();
-    db.prepare('DELETE FROM login_attempts WHERE at <= ?').run(time - 60_000);
-    const attempts = db.prepare('SELECT COUNT(*) AS count FROM login_attempts').get()!;
+    await db.run('DELETE FROM login_attempts WHERE at <= ?', time - 60_000);
+    const attempts = (await db.get('SELECT COUNT(*) AS count FROM login_attempts'))!;
     if (Number(attempts.count) >= 8) throw new GameError(429, 'RATE_LIMIT', 'Too many attempts. Wait one minute and try again.');
     if (!timingSafeEqual(Buffer.from(digest(pin)), Buffer.from(digest(expected)))) {
-      db.prepare('INSERT INTO login_attempts(at) VALUES(?)').run(time);
+      await db.run('INSERT INTO login_attempts(at) VALUES(?)', time);
       return null;
     }
-    db.prepare('DELETE FROM auth_sessions WHERE expires <= ?').run(time);
+    await db.run('DELETE FROM auth_sessions WHERE expires <= ?', time);
     const token = randomBytes(32).toString('hex');
-    db.prepare('INSERT INTO auth_sessions VALUES(?,?)').run(digest(token), time + sessionSeconds * 1000);
+    await db.run('INSERT INTO auth_sessions VALUES(?,?)', digest(token), time + sessionSeconds * 1000);
     return token;
   });
   if (!token) throw new GameError(401, 'INVALID_PIN', 'Incorrect PIN.');
   return token;
 }
 
-export function requireAdmin(request: NextRequest) {
+export async function requireAdmin(request: NextRequest) {
   const token = request.cookies.get(cookieName)?.value;
   if (secret().length < 32 || !token || !/^[a-f0-9]{64}$/.test(token)
-    || !store().db.prepare('SELECT 1 FROM auth_sessions WHERE digest=? AND expires>?').get(digest(token), Date.now())) {
+    || !(await store().transaction(db => db.get('SELECT 1 FROM auth_sessions WHERE digest=? AND expires>?', digest(token), Date.now()), false))) {
     throw new GameError(401, 'UNAUTHORIZED', 'Sign in to control the auction.');
   }
   return digest(token);
