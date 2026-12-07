@@ -20,14 +20,15 @@ The server listens on port 3000 on all interfaces. Connect to a trusted local ne
 
 For an event build run `npm run build` followed by `npm start`.
 
-## Deploy on Vercel with Supabase
+## Deploy on Vercel with SQLite (Turso)
 
-1. In Supabase, open **Connect → Transaction pooler** for project `syjrngvqearcjrdgxmqp`. Fill in the database password in the URI and save it as `DATABASE_URL` in `.env.local`. Keep the full URI private.
-2. From the project directory, run `npm run db:migrate`. Alternatively, apply [the migration](supabase/migrations/20261207000000_care_auction.sql) in the Supabase SQL Editor. The app uses a private `care_auction` schema and creates the first game on the first request.
-3. In Vercel set `DATABASE_URL`, a unique `ADMIN_PIN`, an independent random `SESSION_SECRET`, and `COOKIE_SECURE=true` for Production. Store credentials as secrets. Redeploy, check `/api/state`, then sign in at `/admin`.
+Vercel Functions do not keep writable local files between invocations. For a durable SQLite-compatible database, connect Turso Cloud from the Vercel project **Storage** tab. The integration supplies `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` automatically.
 
-The PostgreSQL connection is server-only. CARE AUCTION keeps its PIN and session-cookie flow. The Supabase publishable key does not authorize access to the auction tables. Local runs without `DATABASE_URL` still use SQLite. Switching to PostgreSQL starts with its own game data. Existing SQLite game history stays in the local file unless it is imported separately.
+1. In Vercel, open **Storage** and add a Turso database to this project.
+2. Set `ADMIN_PIN`, a random `SESSION_SECRET`, and `COOKIE_SECURE=true` for Production. Keep `TURSO_AUTH_TOKEN` secret.
+3. Redeploy, then check `/api/state` and sign in at `/admin`.
 
+Local development without Turso credentials continues to use `DATABASE_PATH=data/care-auction.sqlite`. The existing local SQLite file is not copied to Turso automatically. Vercel requires both Turso environment variables; it will not use a local SQLite file or the old `DATABASE_URL` setting.
 ## Connect the projector and phone
 
 1. On the laptop open `http://localhost:3000/`. Click the fullscreen control locally if you need it. Leave the projector on this URL throughout the auction.

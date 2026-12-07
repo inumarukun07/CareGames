@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { createClient } from '@libsql/client';
 import postgres from 'postgres';
 import { sqliteSchema } from './sqlite-schema';
 
@@ -43,6 +44,39 @@ export function sqliteDatabase(filename: string): Database {
       return job;
     },
     async close() { await pending; db.close(); },
+  };
+}
+
+export function tursoDatabase(url: string, authToken: string): Database {
+  const client = createClient({ url, authToken, intMode: 'number', concurrency: 1 });
+  const schema = sqliteSchema.replace(/^[ \t]*PRAGMA [^;]+;[ \t\r]*$/gim, '');
+  let initialized: Promise<void> | undefined;
+  const ensureSchema = () => initialized ??= client.executeMultiple(schema).catch(error => {
+    initialized = undefined;
+    throw error;
+  });
+
+  return {
+    async transaction(work, write = true) {
+      await ensureSchema();
+      const transaction = await client.transaction(write ? 'write' : 'read');
+      try {
+        const execute = (sql: string, values: Value[]) => transaction.execute({ sql, args: values });
+        const result = await work({
+          all: async (sql, ...values) => (await execute(sql, values)).rows as unknown as Row[],
+          get: async (sql, ...values) => (await execute(sql, values)).rows[0] as unknown as Row | undefined,
+          run: async (sql, ...values) => { await execute(sql, values); },
+        });
+        await transaction.commit();
+        return result;
+      } catch (error) {
+        if (!transaction.closed) await transaction.rollback();
+        throw error;
+      } finally {
+        transaction.close();
+      }
+    },
+    async close() { client.close(); },
   };
 }
 

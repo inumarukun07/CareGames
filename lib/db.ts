@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { postgresDatabase, sqliteDatabase, type Database, type Queries } from './database';
+import { postgresDatabase, sqliteDatabase, tursoDatabase, type Database, type Queries } from './database';
 import type { Mutation } from './actions';
 import { highestBid, ordinal, pagesFor, type AdminSnapshot, type GameEvent, type Group, type Lot, type Mode, type Phase, type Snapshot } from './model';
 
@@ -18,6 +18,10 @@ export function createStore(filename: string) {
 
 export function createPostgresStore(url: string, tls = true) {
   return makeStore(postgresDatabase(url, tls));
+}
+
+export function createTursoStore(url: string, authToken: string) {
+  return makeStore(tursoDatabase(url, authToken));
 }
 
 function makeStore(database: Database) {
@@ -214,9 +218,16 @@ function makeStore(database: Database) {
 
 const singleton = globalThis as typeof globalThis & { careAuctionStore?: ReturnType<typeof createStore> };
 export function store() {
+  const tursoUrl = process.env.TURSO_DATABASE_URL;
+  const tursoToken = process.env.TURSO_AUTH_TOKEN;
   const url = process.env.DATABASE_URL;
-  if (!url && process.env.VERCEL === '1') {
-    throw new GameError(503, 'DATABASE_CONFIG', 'The server needs a private DATABASE_URL.');
+  if (Boolean(tursoUrl) !== Boolean(tursoToken)) {
+    throw new GameError(503, 'DATABASE_CONFIG', 'Both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are required.');
   }
-  return singleton.careAuctionStore ??= url ? createPostgresStore(url) : createStore(process.env.DATABASE_PATH || 'data/care-auction.sqlite');
+  if (process.env.VERCEL === '1' && !tursoUrl) {
+    throw new GameError(503, 'DATABASE_CONFIG', 'The server needs TURSO_DATABASE_URL and TURSO_AUTH_TOKEN.');
+  }
+  return singleton.careAuctionStore ??= process.env.VERCEL === '1' || tursoUrl
+    ? createTursoStore(tursoUrl!, tursoToken!)
+    : url ? createPostgresStore(url) : createStore(process.env.DATABASE_PATH || 'data/care-auction.sqlite');
 }
