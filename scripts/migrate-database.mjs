@@ -11,7 +11,7 @@ if (!url) {
 const sql = postgres(url, {
   prepare: false,
   max: 1,
-  ssl: { rejectUnauthorized: true },
+  ssl: { ca: readFileSync(new URL('../supabase/prod-ca-2021.crt', import.meta.url), 'utf8'), rejectUnauthorized: true },
   connect_timeout: 10,
 });
 

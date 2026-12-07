@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import postgres from 'postgres';
@@ -47,8 +47,9 @@ export function sqliteDatabase(filename: string): Database {
 }
 
 export function postgresDatabase(url: string, tls = true): Database {
+  const ca = tls ? readFileSync(resolve(process.cwd(), 'supabase/prod-ca-2021.crt'), 'utf8') : undefined;
   const sql = postgres(url, {
-    prepare: false, max: 1, ssl: tls ? { rejectUnauthorized: true } : false,
+    prepare: false, max: 1, ssl: tls ? { ca, rejectUnauthorized: true } : false,
     idle_timeout: 20, connect_timeout: 10,
     types: { integer: { to: 20, from: [20], serialize: String, parse: Number } },
   });
