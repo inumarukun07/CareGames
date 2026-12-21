@@ -130,7 +130,7 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await expect(projector.getByRole('heading', { name: 'Purchase history' })).toBeVisible();
   await confirm(phone, 'Close auction');
   await expect(projector.getByTestId('ceremony')).toContainText('SOLD');
-  await expect(projector.getByTestId('ceremony').getByText('Lot 01', { exact: true })).toBeVisible();
+  await expect(projector.getByTestId('ceremony').getByText('Liontin Rose Titanic', { exact: true })).toBeVisible();
   await projector.waitForTimeout(1800);
   await capture(projector, 'sold-1920x1080', true);
   const hydrated = await projectorContext.newPage();

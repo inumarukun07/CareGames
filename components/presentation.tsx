@@ -150,7 +150,7 @@ function Ceremony({ event, sale, state, reduced }: { event: GameEvent; sale?: Pu
     transition: { delay: reduced ? 0 : delay, duration: reduced ? 0.12 : 0.5 } });
   return <motion.div className="ceremony" data-testid="ceremony" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
     transition={{ duration: reduced ? 0.12 : 0.35 }} role="status" aria-live="polite">
-    {sold && <motion.div {...reveal(0.05)} className="eyebrow">{lotLabel(sale.lot)}</motion.div>}
+    {sold && <motion.div {...reveal(0.05)} className="eyebrow">{productName(sale.lot)}</motion.div>}
     <motion.div className="ceremony-title" {...reveal(0.25)}>{sold ? 'SOLD' : event.type === 'closing' ? 'Auction complete' : <Wordmark large />}</motion.div>
     <motion.div className="hero-rule" aria-hidden="true" initial={{ scaleX: reduced ? 1 : 0 }} animate={{ scaleX: 1 }} transition={{ duration: reduced ? 0 : 0.8 }} />
     {sold && <><motion.div className="ceremony-winner" {...reveal(0.7)}>{state.groups.find(group => group.id === sale.groupId)?.name}</motion.div>
