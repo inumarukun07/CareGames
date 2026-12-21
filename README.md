@@ -38,12 +38,12 @@ Local development without Turso credentials continues to use `DATABASE_PATH=data
 
 ## Run an auction
 
-1. Enter one starting balance and edit the group list. The default is four groups with $10,000 each. Start with at least two groups. **Save setup** persists the configuration before the game starts.
+1. Enter one starting balance in USD and edit the group list. A fresh installation starts with four groups and $10,000,000 each. Start with at least two groups and enough per group to meet Lot 01's $2,500,000 opening bid. **Save setup** persists the configuration before the game starts.
 2. Press **Start game** and confirm. The projector plays the opening when already connected.
-3. When the MC announces the lot, press **Start auction**. Enter an absolute whole-dollar bid and tap **Update**. **Clear bid** sets it to zero. Quick increments change the draft until you submit.
+3. Each catalog lot shows its product name and opening bid. When the MC announces it, press **Start auction**. Enter a whole-dollar bid at or above the opening bid and tap **Update**. **Clear bid** sets it to zero. For Lot 19, enter the opening bid agreed by the host and tap **Save opening bid** before starting.
 4. Press **Close auction** and review the lot, winner, and amount. Closing requires a unique positive highest bid. SQLite settles the purchase before the projector plays SOLD, and only the winner pays.
 5. Press **Next lot** to prepare the next numbered lot. In **Records**, **Undo last auction** can reverse the most recent sale until the next lot starts. It restores the winner’s balance and all final bids for the reopened lot.
-6. In **Settings**, rename groups or correct a lot label. When no lot is open, choose **End game** to publish the final statistics. **Reset game** or **New game** archives the session and carries the group names and budget into a new setup.
+6. In **Settings**, rename groups or correct a lot label. Use **Display → History** to show what each group bought and paid. When no lot is open, choose **End game** to reveal market values and rank all groups together by the summed market value of their purchases. **Reset game** or **New game** archives the session and carries the group names and budget into a new setup.
 7. In **Records**, use **Export CSV** to download results. The CSV has one row per completed purchase and a blank purchase row for each group with no purchases. Group totals repeat on per-purchase rows. Count them once per group. Reversals appear in the admin transaction log and are excluded from the result export.
 
 If the connection drops, keep the draft and wait for the live state to return before submitting. When a request times out, check the saved bid, phase or transaction record before trying again. The app does not queue writes.

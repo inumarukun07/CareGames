@@ -67,13 +67,17 @@ function Setup({ state, blocked, submit, confirm }: { state: AdminSnapshot; bloc
   </form>;
 }
 
-function BidRow({ group, active, blocked, submit, leading }: { group: Group; active: boolean; blocked: boolean; submit: Submit; leading: string }) {
+function BidRow({ group, active, blocked, submit, leading, openingBid }: {
+  group: Group; active: boolean; blocked: boolean; submit: Submit; leading: string; openingBid: number;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const entry = draft ?? String(group.bid);
   const amount = readAmount(entry);
-  const problem = amount === null ? 'Enter a whole-dollar bid.' : amount > group.balance ? 'Bid exceeds the remaining balance.' : '';
+  const problem = amount === null ? 'Enter a whole-dollar bid.'
+    : amount > group.balance ? 'Bid exceeds the remaining balance.'
+    : amount > 0 && amount < openingBid ? 'Minimum bid ' + money(openingBid) + '.' : '';
   const dirty = draft !== null && amount !== group.bid;
   async function save(value: number) {
     setSaving(true);
@@ -94,8 +98,15 @@ function BidRow({ group, active, blocked, submit, leading }: { group: Group; act
         <button type="submit" className="primary" disabled={blocked || !dirty || Boolean(problem)}>Update</button>
         <button type="button" disabled={blocked || (group.bid === 0 && !dirty)} onClick={() => void save(0)}>Clear bid</button>
       </div>
-      <div className="quick-bids">{[100, 500, 1000].map(step => <button key={step} type="button"
-        disabled={blocked || amount === null || amount + step > group.balance} onClick={() => change(String((amount ?? 0) + step))}>+{money(step)}</button>)}</div>
+      <div className="quick-bids">
+        {openingBid > 0 && !group.bid && <button type="button" disabled={blocked || openingBid > group.balance}
+          onClick={() => change(String(openingBid))}>Open at {money(openingBid)}</button>}
+        {(openingBid > 0 ? [10_000, 50_000, 100_000] : [100, 500, 1000]).map(step => {
+          const next = Math.max(amount ?? 0, openingBid) + step;
+          return <button key={step} type="button" disabled={blocked || amount === null || next > group.balance}
+            onClick={() => change(String(next))}>+{money(step)}</button>;
+        })}
+      </div>
       <p className={'feedback ' + (problem ? 'error' : 'muted')} role="status">{saving ? 'Saving bid…' : problem || status || (dirty ? 'Unsaved bid' : '')}</p>
     </form>}
   </section>;
@@ -144,6 +155,7 @@ function Operations({ state, connected, busy, submit, confirm }: {
   state: AdminSnapshot; connected: boolean; busy: boolean; submit: Submit; confirm: (item: Confirm) => void;
 }) {
   const [tab, setTab] = useState<Tab>('auction');
+  const [openingDraft, setOpeningDraft] = useState('');
   const blocked = busy || !connected;
   const { amount, leaders } = highestBid(state.groups);
   const sale = state.phase === 'SOLD' ? state.purchases.at(-1) : undefined;
@@ -151,7 +163,10 @@ function Operations({ state, connected, busy, submit, confirm }: {
     { id: 'records', label: 'Records', Icon: History }, { id: 'settings', label: 'Settings', Icon: Settings }] as const;
   const undo = state.audit.find(record => record.id === state.undo);
   const pageCount = pagesFor(state, state.mode);
+  const page = Math.min(state.page, pageCount - 1);
   const endable = state.phase === 'READY' || state.phase === 'SOLD';
+  const openingBid = state.lot?.openingBid;
+  const openingAmount = readAmount(openingDraft) ?? 0;
   return <>
     <div className="admin-live-head">
       <div className="lot-line">{state.lot ? lotName(state.lot) : 'Auction room'} <i /> {phaseName[state.phase]}</div>
@@ -163,21 +178,31 @@ function Operations({ state, connected, busy, submit, confirm }: {
         <button type="button" key={id} aria-pressed={tab === id} onClick={() => setTab(id)}><Icon size={16} />{label}</button>)}</nav>
     </div>
     <div className="admin-section">
+      {state.phase === 'READY' && openingBid === null && <form className="edit-row" onSubmit={async event => {
+        event.preventDefault();
+        if (openingAmount > 0 && (await submit({ type: 'opening-bid', amount: openingAmount })) === null) setOpeningDraft('');
+      }}>
+        <label className="field"><span>Opening bid for {state.lot!.label} (USD)</span>
+          <input inputMode="numeric" value={openingDraft} onChange={event => setOpeningDraft(event.target.value)} required /></label>
+        <button type="submit" disabled={blocked || !openingAmount}>Save opening bid</button>
+      </form>}
       {tab === 'auction' && <>
+        {typeof openingBid === 'number' && state.phase === 'READY' && <p className="muted">Opening bid {money(openingBid)}</p>}
         <h2>Group balances</h2>
         {state.groups.map(group => <BidRow key={(state.lot?.id ?? '') + group.id} group={group} active={state.phase === 'LIVE'} blocked={blocked}
-          submit={submit} leading={sale ? (sale.groupId === group.id ? 'Sold to' : '') : state.phase === 'LIVE' && leaders.includes(group) ? (leaders.length > 1 ? 'Tied' : 'Leading') : ''} />)}
+          submit={submit} openingBid={openingBid ?? 0}
+          leading={sale ? (sale.groupId === group.id ? 'Sold to' : '') : state.phase === 'LIVE' && leaders.includes(group) ? (leaders.length > 1 ? 'Tied' : 'Leading') : ''} />)}
       </>}
       {tab === 'display' && <section><h2>Projector display</h2><p className="muted">Select the view shown on the laptop.</p>
         <div className="inline-actions display-options">{modes.map(mode => <button type="button" key={mode} aria-pressed={state.mode === mode}
           disabled={blocked || mode === 'SUMMARY' && state.phase !== 'FINISHED'}
-          onClick={() => void submit({ type: 'presentation', mode, page: mode === state.mode ? state.page : 0 })}>{formatAction[mode]}</button>)}</div>
+          onClick={() => void submit({ type: 'presentation', mode, page: mode === state.mode ? page : 0 })}>{formatAction[mode]}</button>)}</div>
         <nav className="page-controls" aria-label="Remote presentation pagination">
-          <button type="button" aria-label="Previous page" disabled={blocked || state.page === 0}
-            onClick={() => void submit({ type: 'presentation', mode: state.mode, page: state.page - 1 })}><ChevronLeft size={18} /></button>
-          <span>Page {state.page + 1} / {pageCount}</span>
-          <button type="button" aria-label="Next page" disabled={blocked || state.page + 1 >= pageCount}
-            onClick={() => void submit({ type: 'presentation', mode: state.mode, page: state.page + 1 })}><ChevronRight size={18} /></button>
+          <button type="button" aria-label="Previous page" disabled={blocked || page === 0}
+            onClick={() => void submit({ type: 'presentation', mode: state.mode, page: page - 1 })}><ChevronLeft size={18} /></button>
+          <span>Page {page + 1} / {pageCount}</span>
+          <button type="button" aria-label="Next page" disabled={blocked || page + 1 >= pageCount}
+            onClick={() => void submit({ type: 'presentation', mode: state.mode, page: page + 1 })}><ChevronRight size={18} /></button>
         </nav>
       </section>}
       {tab === 'records' && <section><div className="section-heading"><h2>Transactions</h2>
@@ -213,7 +238,7 @@ function Operations({ state, connected, busy, submit, confirm }: {
     </div>
     {state.phase !== 'FINISHED' && <div className="sticky-action">
       {state.phase === 'LIVE' && leaders.length !== 1 && <p className="muted">{leaders.length ? 'Resolve the tied highest bid to close.' : 'Enter a positive bid to close.'}</p>}
-      <button type="button" className="primary" disabled={blocked || state.phase === 'LIVE' && leaders.length !== 1}
+      <button type="button" className="primary" disabled={blocked || openingBid === null || state.phase === 'LIVE' && leaders.length !== 1}
         onClick={() => {
           if (state.phase === 'READY') void submit({ type: 'open' });
           else if (state.phase === 'SOLD') void submit({ type: 'next' });

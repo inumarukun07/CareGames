@@ -4,13 +4,15 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Maximize } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { accounting, highestBid, lotName, money, pagesFor, type GameEvent, type Mode, type Purchase, type Snapshot } from '../lib/model';
+import { accounting, highestBid, LIVE_GROUPS_PER_PAGE, lotName, money, pagesFor, type GameEvent, type Mode, type Purchase, type Snapshot } from '../lib/model';
 import { useSnapshot } from '../lib/sync';
 import { Money, Wordmark } from './ui';
 
-function Ledger({ purchases }: { purchases: Purchase[] }) {
-  return purchases.length ? <table className="ledger"><thead><tr><th scope="col">Lot</th><th scope="col">Price</th></tr></thead>
-    <tbody>{purchases.map(sale => <tr key={sale.id}><td>{lotName(sale.lot)}</td><td>{money(sale.price)}</td></tr>)}</tbody>
+function Ledger({ purchases, revealMarket = false }: { purchases: Purchase[]; revealMarket?: boolean }) {
+  return purchases.length ? <table className="ledger"><thead><tr><th scope="col">Lot</th><th scope="col">Winning bid</th>
+    {revealMarket && <th scope="col">Market value</th>}</tr></thead>
+    <tbody>{purchases.map(sale => <tr key={sale.id}><td>{lotName(sale.lot)}</td><td>{money(sale.price)}</td>
+      {revealMarket && <td>{sale.marketValue === undefined ? '—' : money(sale.marketValue)}</td>}</tr>)}</tbody>
   </table> : <p className="muted empty">No purchases yet</p>;
 }
 
@@ -19,20 +21,24 @@ function Live({ state, page, heldSale, entrance }: { state: Snapshot; page: numb
   const latest = state.purchases.at(-1);
   const sale = (state.phase === 'SOLD' || state.phase === 'FINISHED') && latest?.lot.id === state.lot?.id ? latest : undefined;
   const { byGroup, sales } = accounting(state);
-  const groups = state.groups.slice(page * 4, page * 4 + 4);
-  const awaiting = state.phase === 'SETUP' || state.phase === 'READY';
+  const groups = state.groups.slice(page * LIVE_GROUPS_PER_PAGE, (page + 1) * LIVE_GROUPS_PER_PAGE);
+  const catalogLot = state.lot?.openingBid !== undefined;
+  const awaiting = state.phase === 'SETUP' || state.phase === 'READY' && !catalogLot;
+  const opening = catalogLot && !sale && amount === 0;
   const tied = leaders.length > 1;
   const leader = leaders.length === 1 ? leaders[0] : undefined;
   const winner = sale && state.groups.find(group => group.id === sale.groupId);
   return <>
     <section className="bid-hero" aria-label="Auction status">
-      <h1>{awaiting ? 'Auction Ready' : state.phase === 'FINISHED' ? 'Auction Complete' : sale ? 'Sold' : state.lot && lotName(state.lot)}</h1>
+      <h1 className={catalogLot && !sale && state.phase !== 'FINISHED' ? 'lot-title' : undefined}>
+        {awaiting ? 'Auction Ready' : state.phase === 'FINISHED' ? 'Auction Complete' : sale ? 'Sold' : state.lot && lotName(state.lot)}</h1>
       <p>{awaiting ? 'Bidding will begin when the host is ready.' : sale && winner ? 'Sold to ' + winner.name
-        : state.phase === 'LIVE' ? 'Live Bidding' : ''}</p>
+        : state.phase === 'LIVE' ? 'Live Bidding' : state.phase === 'READY' ? 'Bidding will begin when the host is ready.' : ''}</p>
     </section>
     <section className="bid-strip" aria-label="Auction bid">
-      <h2 className="eyebrow">{sale ? 'Winning bid' : tied ? 'Tied bid' : 'Current highest bid'}</h2>
-      <p className="hero-money"><Money value={sale?.price ?? amount} pulse /></p>
+      <h2 className="eyebrow">{sale ? 'Winning bid' : tied ? 'Tied bid' : opening ? 'Opening bid' : 'Current highest bid'}</h2>
+      <p className="hero-money">{opening && state.lot?.openingBid === null ? '—'
+        : <Money value={sale?.price ?? (opening ? state.lot?.openingBid ?? 0 : amount)} pulse />}</p>
     </section>
     <div className="group-context" role="status">
       {!sale && (tied ? 'Tied: ' + leaders.map(group => group.name).join(', ') : leader ? leader.name + ' is leading' : '')}
@@ -61,7 +67,7 @@ function Live({ state, page, heldSale, entrance }: { state: Snapshot; page: numb
   </>;
 }
 
-function RecordView({ state, page, summary }: { state: Snapshot; page: number; summary: boolean }) {
+function History({ state, page }: { state: Snapshot; page: number }) {
   const totals = accounting(state);
   let start = 0;
   let selected: Snapshot['groups'][number] | undefined;
@@ -74,18 +80,11 @@ function RecordView({ state, page, summary }: { state: Snapshot; page: number; s
     start += count;
   }
   const stats = selected && totals.byGroup.get(selected.id)!;
-  if (summary && state.phase !== 'FINISHED') return <div className="record-intro">
-    <h1>Final summary</h1><p className="muted">Statistics are available once the auction is complete.</p>
-  </div>;
-  const metrics: [string, string | number][] = summary ? [
-    ['Groups', state.groups.length], ['Lots sold', state.purchases.length], ['Starting budget', money(totals.budget)],
-    ['Total sales', money(totals.sales)], ['Remaining', money(totals.remaining)], ['Highest purchase', totals.highest ? money(totals.highest) : '—'],
-  ] : [['Lots sold', state.purchases.length], ['Total sales', money(totals.sales)]];
   return <>
-    <div className="record-intro"><h1>{summary ? 'Auction complete' : 'Purchase history'}</h1></div>
-    <dl className="record-metrics">{metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    {summary && <ul className="summary-groups" aria-label="Group balances">{state.groups.slice(Math.floor(state.groups.indexOf(selected!) / 4) * 4, Math.floor(state.groups.indexOf(selected!) / 4) * 4 + 4).map(group =>
-      <li key={group.id} aria-current={group.id === selected?.id ? 'true' : undefined}><span>{group.name}</span><strong>{money(group.balance)}</strong></li>)}</ul>}
+    <div className="record-intro"><h1>Purchase history</h1></div>
+    <dl className="record-metrics">
+      <div><dt>Lots sold</dt><dd>{state.purchases.length}</dd></div><div><dt>Total sales</dt><dd>{money(totals.sales)}</dd></div>
+    </dl>
     {selected && stats && <section className="record-group">
       <h2>{selected.name}</h2>
       <dl className="record-metrics compact">
@@ -93,10 +92,48 @@ function RecordView({ state, page, summary }: { state: Snapshot; page: number; s
         <div><dt>Remaining balance</dt><dd>{money(selected.balance)}</dd></div>
         <div><dt>Total spent</dt><dd>{money(stats.spent)}</dd></div>
         <div><dt>Lots acquired</dt><dd>{stats.purchases.length}</dd></div>
-        {summary && <div><dt>Highest purchase</dt><dd>{stats.highest ? money(stats.highest) : '—'}</dd></div>}
       </dl>
       <Ledger purchases={stats.purchases.slice((page - start) * 6, (page - start + 1) * 6)} />
     </section>}
+  </>;
+}
+
+function Summary({ state }: { state: Snapshot }) {
+  if (state.phase !== 'FINISHED') return <div className="record-intro">
+    <h1>Final summary</h1><p className="muted">Statistics are available once the auction is complete.</p>
+  </div>;
+  const { byGroup, sales } = accounting(state);
+  const results = state.groups.map(group => ({ group, ...byGroup.get(group.id)! }))
+    .sort((a, b) => b.marketValue - a.marketValue);
+  const topValue = results[0]?.marketValue ?? 0;
+  const winners = topValue > 0 ? results.filter(result => result.marketValue === topValue) : [];
+  return <>
+    <div className="record-intro">
+      <h1>Auction complete</h1>
+      {winners.length > 0 && <p className="summary-winner">
+        {winners.length === 1 ? 'Winner' : 'Joint winners'} · {winners.map(({ group }) => group.name).join(', ')}
+      </p>}
+    </div>
+    <dl className="record-metrics">
+      <div><dt>Lots sold</dt><dd>{state.purchases.length}</dd></div><div><dt>Total sales</dt><dd>{money(sales)}</dd></div>
+    </dl>
+    <table className="ledger summary-results">
+      <caption className="sr-only">Group results ranked by total market value</caption>
+      <thead><tr><th scope="col">Group</th><th scope="col">Lots won</th><th scope="col">Total spent</th>
+        <th scope="col">Remaining balance</th><th scope="col">Total market value</th></tr></thead>
+      <tbody>{results.map(result => <tr key={result.group.id}>
+        <th scope="row">{result.group.name}</th><td>{result.purchases.length}</td><td>{money(result.spent)}</td>
+        <td>{money(result.group.balance)}</td><td>{money(result.marketValue)}</td>
+      </tr>)}</tbody>
+    </table>
+    {state.purchases.length > 0 && <details className="record-group summary-purchases">
+      <summary>Purchased lots and market values</summary>
+      {state.purchases.some(purchase => purchase.marketValue === undefined) &&
+        <p className="muted">Purchases without a recorded market value do not count toward the ranking.</p>}
+      {results.filter(result => result.purchases.length > 0).map(({ group, purchases }) => <section key={group.id}>
+        <h2>{group.name}</h2><Ledger purchases={purchases} revealMarket />
+      </section>)}
+    </details>}
   </>;
 }
 
@@ -161,7 +198,7 @@ export function Presentation({ direct }: { direct?: Mode }) {
     {state ? <motion.div className="stage-content" key={mode + '-' + state.id} initial={{ opacity: 0, y: reduced ? 0 : 6 }} animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduced ? 0.12 : 0.26 }}>
       {mode === 'LIVE' ? <Live state={state} page={page} heldSale={reduced ? undefined : sale}
-        entrance={!reduced && event?.type === 'opening' && dismissed === event.id} /> : <RecordView state={state} page={page} summary={mode === 'SUMMARY'} />}
+        entrance={!reduced && event?.type === 'opening' && dismissed === event.id} /> : mode === 'SUMMARY' ? <Summary state={state} /> : <History state={state} page={page} />}
     </motion.div> : <div className="record-intro"><h1>Connecting to the auction</h1><p className="muted">The display will update when the server is available.</p></div>}
     {paginate && <footer className="stage-footer"><nav aria-label="Presentation pagination">
         {direct && <button type="button" aria-label="Previous page" disabled={page === 0} onClick={() => setLocalPage(page - 1)}><ChevronLeft size={18} /></button>}

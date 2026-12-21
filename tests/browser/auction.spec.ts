@@ -82,9 +82,11 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await confirm(phone, 'Start game');
   await expect(projector.getByTestId('ceremony')).toContainText('AUCTION');
   await expect(projector.getByTestId('ceremony')).toHaveCount(0);
+  await expect(projector.getByRole('heading', { name: 'Opening bid' })).toBeVisible();
+  await expect(projector.locator('.hero-money')).toHaveText('$2,500,000');
   await phone.getByRole('button', { name: 'Start auction' }).click();
   await expect(projector.getByText('Live bidding', { exact: false })).toBeVisible();
-  await expect(projector.getByRole('heading', { name: 'Lot 01', exact: true })).toBeVisible();
+  await expect(projector.getByRole('heading', { name: 'Lot 01 · Liontin Rose Titanic', exact: true })).toBeVisible();
   for (const [width, height] of sizes) {
     await projector.setViewportSize({ width, height });
     await capture(projector, 'live-' + width + 'x' + height, width >= 1280);
@@ -92,26 +94,26 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await projector.setViewportSize({ width: 1920, height: 1080 });
   const groupI = phone.locator('.bid-row').filter({ has: phone.getByRole('heading', { name: 'Group I', exact: true }) });
   const groupII = phone.locator('.bid-row').filter({ has: phone.getByRole('heading', { name: 'Group II', exact: true }) });
-  await groupI.getByRole('button', { name: '+$100', exact: true }).click();
-  await expect(groupI.getByLabel('Bid for Group I')).toHaveValue('100');
+  await groupI.getByRole('button', { name: '+$10,000', exact: true }).click();
+  await expect(groupI.getByLabel('Bid for Group I')).toHaveValue('2510000');
   await expect(groupI.getByText('Unsaved bid')).toBeVisible();
-  await groupI.getByLabel('Bid for Group I').fill('1500');
+  await groupI.getByLabel('Bid for Group I').fill('2500000');
   await groupI.getByRole('button', { name: 'Update' }).click();
   await expect(projector.getByText('Group I is leading')).toBeVisible();
-  await expect(projector.locator('.hero-money')).toHaveText('$1,500');
+  await expect(projector.locator('.hero-money')).toHaveText('$2,500,000');
   await capture(projector, 'leading-1920x1080', true);
-  await groupII.getByLabel('Bid for Group II').fill('1500');
+  await groupII.getByLabel('Bid for Group II').fill('2500000');
   await groupII.getByRole('button', { name: 'Update' }).click();
   await expect(projector.getByRole('heading', { name: 'Tied bid' })).toBeVisible();
   await expect(projector.getByRole('status').filter({ hasText: 'Tied: Group I, Group II' })).toBeVisible();
-  await expect(projector.locator('.group-bid')).toHaveText(['$1,500', '$1,500', '$0', '$0']);
+  await expect(projector.locator('.group-bid')).toHaveText(['$2,500,000', '$2,500,000', '$0', '$0']);
   await capture(projector, 'tied-1920x1080', true);
   await expect(phone.getByRole('button', { name: 'Close auction' })).toBeDisabled();
   await groupII.getByRole('button', { name: 'Clear bid' }).click();
   await expect(projector.getByText('Group I is leading')).toBeVisible();
-  await groupII.getByLabel('Bid for Group II').fill('20000');
+  await groupII.getByLabel('Bid for Group II').fill('20000000');
   await expect(groupII.getByText('Bid exceeds the remaining balance.')).toBeVisible();
-  await groupII.getByLabel('Bid for Group II').fill('2500');
+  await groupII.getByLabel('Bid for Group II').fill('3000000');
   for (const [width, height] of sizes.slice(0, 2)) {
     await phone.setViewportSize({ width, height });
     await capture(phone, 'admin-bidding-' + width + 'x' + height);
@@ -132,17 +134,18 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await hydrated.close();
   await expect(projector.getByTestId('ceremony')).toHaveCount(0);
   const winner = projector.locator('.group-panel').filter({ has: projector.getByRole('heading', { name: 'Group II', exact: true }) });
-  await expect(winner.locator('.balance')).toHaveText('$7,500');
+  await expect(winner.locator('.balance')).toHaveText('$7,000,000');
   await capture(projector, 'settled-1920x1080', true);
+  await phone.getByRole('button', { name: 'Display', exact: true }).click();
   await phone.getByRole('button', { name: 'History', exact: true }).click();
   await expect(projector.getByRole('heading', { name: 'Purchase history' })).toBeVisible();
   await phone.getByRole('button', { name: 'Next page' }).click();
-  await expect(projector.getByText('Lot 01', { exact: true })).toBeVisible();
+  await expect(projector.getByText('Lot 01 · Liontin Rose Titanic', { exact: true })).toBeVisible();
   const records = await projectorContext.newPage();
   await records.setViewportSize({ width: 1280, height: 720 });
   await records.goto(url + 'history');
   await records.getByRole('button', { name: 'Next page' }).click();
-  await expect(records.getByText('$2,500', { exact: true })).toHaveCount(3);
+  await expect(records.getByText('$3,000,000', { exact: true })).toHaveCount(3);
   await capture(records, 'history-1280x720', true);
   await records.close();
 
@@ -154,22 +157,22 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await expect(phone.getByRole('button', { name: 'Start auction' })).toBeVisible();
   await confirm(phone, 'Undo last auction');
   await expect(projector.getByText('Group II is leading')).toBeVisible();
-  expect((await read()).groups[1].balance).toBe(10000);
+  expect((await read()).groups[1].balance).toBe(10_000_000);
   const stale = snapshotRequest(await read(), { type: 'close' });
-  await api({ type: 'bid', groupId: (await read()).groups[1].id, amount: 2900 });
+  await api({ type: 'bid', groupId: (await read()).groups[1].id, amount: 3_100_000 });
   expect((await send(stale)).status()).toBe(409);
 
   await projector.route('**/api/state', route => route.abort());
   await expect(projector.getByText('Reconnecting…')).toBeVisible();
   await phone.getByRole('button', { name: 'Auction', exact: true }).click();
-  await groupII.getByLabel('Bid for Group II').fill('3000');
+  await groupII.getByLabel('Bid for Group II').fill('3200000');
   await phone.route('**/api/admin/state', route => route.abort());
   await expect(phone.getByText('Reconnecting…')).toBeVisible();
   await expect(groupII.getByRole('button', { name: 'Update' })).toBeDisabled();
   await phone.unroute('**/api/admin/state');
   await expect(groupII.getByRole('button', { name: 'Update' })).toBeEnabled();
-  await expect(groupII.getByLabel('Bid for Group II')).toHaveValue('3000');
-  expect((await read()).groups[1].bid).toBe(2900);
+  await expect(groupII.getByLabel('Bid for Group II')).toHaveValue('3200000');
+  expect((await read()).groups[1].bid).toBe(3_100_000);
   const phase = await read();
   const first = snapshotRequest(phase, { type: 'close' });
   const second = snapshotRequest(phase, { type: 'close' });
@@ -180,7 +183,7 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await projector.unroute('**/api/state');
   await expect(projector.getByRole('heading', { name: 'Winning bid' })).toBeVisible();
   await expect(projector.getByTestId('ceremony')).toHaveCount(0);
-  await expect(winner.locator('.balance')).toHaveText('$7,100');
+  await expect(winner.locator('.balance')).toHaveText('$6,900,000');
   expect((await read()).purchases).toHaveLength(1);
 
   await phone.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -191,24 +194,35 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await capture(projector, 'summary-1920x1080', true);
   await projector.goto(url + 'summary');
   await expect(projector.getByRole('heading', { name: 'Auction complete' })).toBeVisible();
-  await projector.getByRole('button', { name: 'Next page' }).click();
-  await expect(projector.getByRole('heading', { name: 'Group II', exact: true })).toBeVisible();
+  await expect(projector.getByRole('rowheader', { name: 'Group II', exact: true })).toBeVisible();
+  await expect(projector.getByRole('rowheader')).toHaveCount(4);
+  await expect(projector.getByRole('navigation', { name: 'Presentation pagination' })).toHaveCount(0);
+  await expect(projector.getByText('Winner · Group II')).toBeVisible();
+  await expect(projector.getByRole('cell', { name: '$25,000,000', exact: true })).toBeVisible();
 
   await projector.goto(url.href);
   for (const count of [2, 3, 6, 8, 19]) {
     await api({ type: 'reset' });
     await api({ type: 'start', budget: 23450000, names: Array.from({ length: count }, (_, i) =>
       i === 0 ? 'The Royal Champagne Auction Society' : 'Group ' + (i + 1)) });
-    await expect(projector.locator('.group-panel')).toHaveCount(Math.min(count, 4));
+    await expect(projector.locator('.group-panel')).toHaveCount(Math.min(count, 6));
     await expect(projector.locator('.group-panel').first().locator('.balance')).toHaveText('$23,450,000');
     await expect(projector.getByRole('heading', { name: 'The Royal Champagne Auction Society' })).toBeVisible();
-    if (count > 4) await expect(projector.getByText('Page 1 / ' + Math.ceil(count / 4))).toBeVisible();
+    const pageCount = Math.ceil(count / 6);
+    if (count > 6) await expect(projector.getByText('Page 1 / ' + pageCount)).toBeVisible();
+    else await expect(projector.getByRole('navigation', { name: 'Presentation pagination' })).toHaveCount(0);
     await expect(projector.getByTestId('ceremony')).toHaveCount(0);
     await expect(projector.locator('.group-panel').last()).toHaveCSS('opacity', '1');
     await capture(projector, 'groups-' + count + '-1920x1080', true);
-    if (count > 4) {
-      await api({ type: 'presentation', mode: 'LIVE', page: Math.ceil(count / 4) - 1 });
-      await expect(projector.getByText('Page ' + Math.ceil(count / 4) + ' / ' + Math.ceil(count / 4))).toBeVisible();
+    if (count === 6) {
+      await expect(projector.getByRole('heading', { name: 'Lot 01 · Liontin Rose Titanic' })).toBeVisible();
+      await projector.setViewportSize({ width: 1280, height: 720 });
+      for (const panel of await projector.locator('.group-panel').all()) await expect(panel).toBeInViewport({ ratio: 1 });
+      await projector.setViewportSize({ width: 1920, height: 1080 });
+    }
+    if (count > 6) {
+      await api({ type: 'presentation', mode: 'LIVE', page: pageCount - 1 });
+      await expect(projector.getByText('Page ' + pageCount + ' / ' + pageCount)).toBeVisible();
       await expect(projector.getByRole('heading', { name: 'Group ' + count, exact: true })).toBeVisible();
     }
   }

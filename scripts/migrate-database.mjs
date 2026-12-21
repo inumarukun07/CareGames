@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import postgres from 'postgres';
 
 if (existsSync('.env.local')) process.loadEnvFile('.env.local');
@@ -16,8 +16,10 @@ const sql = postgres(url, {
 });
 
 try {
-  const migration = readFileSync(new URL('../supabase/migrations/20261207000000_care_auction.sql', import.meta.url), 'utf8');
-  await sql.unsafe(migration).simple();
+  const directory = new URL('../supabase/migrations/', import.meta.url);
+  for (const name of readdirSync(directory).filter(name => name.endsWith('.sql')).sort()) {
+    await sql.unsafe(readFileSync(new URL(name, directory), 'utf8')).simple();
+  }
   console.log('CARE AUCTION schema is ready.');
 } catch (error) {
   const code = typeof error.code === 'string' && /^[A-Z0-9_]+$/.test(error.code) ? ' (' + error.code + ')' : '';

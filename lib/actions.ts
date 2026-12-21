@@ -8,6 +8,7 @@ const action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setup'), ...settings }),
   z.object({ type: z.literal('start'), ...settings }),
   z.object({ type: z.literal('open') }),
+  z.object({ type: z.literal('opening-bid'), amount: amount.positive() }),
   z.object({ type: z.literal('bid'), groupId: id, amount }),
   z.object({ type: z.literal('close') }),
   z.object({ type: z.literal('next') }),

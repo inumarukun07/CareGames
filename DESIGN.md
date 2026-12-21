@@ -30,7 +30,7 @@ At 1920 × 1080, target 48–56 px for the wordmark, 88–104 px for the main he
 
 ### Group overview
 
-Maintain creation order. Use two, three or four equal desktop columns according to the number of groups on the page. Sessions with more groups use admin-controlled pagination of up to four groups per page. On compact widths use one or two columns and allow vertical scroll.
+Maintain creation order. Use up to six equal desktop columns. Sessions with more than six groups use admin-controlled pagination. On compact widths use one or two columns and allow vertical scroll.
 
 Use the name once. Display remaining balance as the largest group-level figure. Current bid is secondary and champagne gold. After settlement label it Final bid. Use one purchase summary line, for example “0 lots · Spent $0.” After settlement, show recent lot identifiers and prices in plain rows, with up to two rows on smaller projector displays and three on taller ones. Full history remains in the History view.
 
@@ -38,7 +38,7 @@ Use champagne lettering and a light warm wash for a leading group, along with a 
 
 ### History and final summary
 
-Retain direct and remote access. Use large serif headings, generous spacing, hairlines and open rows for transactions and statistics. History exposes every valid purchase with pagination. Summary shows group and auction totals in creation order. The per-lot winner reveal remains the only celebratory ranking cue.
+Retain direct and remote access. Use large serif headings, generous spacing, hairlines and open rows for transactions and statistics. History shows each group's purchases and winning bids with pagination. Once the game ends, Summary ranks all groups together by total market value and lists market values for their purchases.
 
 ### Mobile admin
 

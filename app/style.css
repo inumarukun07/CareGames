@@ -83,6 +83,7 @@ button.danger { border-color: var(--danger); }
   padding: clamp(20px, 3.4svh, 54px) 0; row-gap: clamp(7px, 1.7svh, 24px);
 }
 .bid-hero h1 { color: var(--text); font: 500 clamp(2.85rem, min(9.55svh, 9vw), 8.25rem)/0.96 var(--display); overflow-wrap: anywhere; }
+.bid-hero h1.lot-title { font-size: clamp(2rem, min(7.6svh, 6vw), 6.25rem); }
 .bid-hero p { color: #c1b9a9; font-size: clamp(0.95rem, 2.4svh, 1.85rem); line-height: 1.3; overflow-wrap: anywhere; }
 .bid-hero p:empty { display: none; }
 .bid-strip {
@@ -100,14 +101,14 @@ button.danger { border-color: var(--danger); }
 }
 .money { letter-spacing: -0.012em; }
 .group-context {
-  min-height: 6.45svh; display: grid; place-content: center; color: var(--gold-light);
+  min-height: 5.4svh; display: grid; place-content: center; color: var(--gold-light);
   text-align: center; font-size: clamp(0.75rem, 1.55svh, 1.15rem); overflow-wrap: anywhere;
 }
 .group-grid {
   display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   margin-inline: calc(0px - min(1.4vw, 36px)); row-gap: 24px;
 }
-.group-panel { min-width: 0; padding-inline: clamp(8px, 1.6vw, 32px); text-align: center; }
+.group-panel { min-width: 0; padding-inline: clamp(8px, 1.6vw, 32px); text-align: center; container-type: inline-size; }
 .group-panel + .group-panel { border-inline-start: 1px solid var(--line); }
 .group-panel.highlighted { background: radial-gradient(ellipse at 50% 12%, #ae793220, transparent 68%); }
 .bid-row.highlighted { background: var(--surface-active); box-shadow: inset 0 0 0 1px var(--gold); }
@@ -125,8 +126,8 @@ button.danger { border-color: var(--danger); }
 .panel-figures dt { color: var(--gold-light); font-size: clamp(0.62rem, 1.44svh, 1.15rem); letter-spacing: 0.17em; line-height: 1.25; }
 .panel-figures > div + div { margin-top: clamp(12px, 2.7svh, 39px); }
 .panel-figures dd { margin-top: 0.13em; overflow-wrap: anywhere; }
-.balance { font: 500 clamp(1.9rem, min(5.85svh, 4.2vw), 4.75rem)/0.92 var(--display); }
-.group-bid { color: var(--gold-light); font: 500 clamp(1.55rem, min(4.55svh, 3.4vw), 3.8rem)/0.92 var(--display); }
+.balance { font: 500 clamp(1.5rem, min(5.85svh, 4.2vw, 20cqi), 4.75rem)/0.92 var(--display); }
+.group-bid { color: var(--gold-light); font: 500 clamp(1.4rem, min(4.55svh, 3.4vw, 20cqi), 3.8rem)/0.92 var(--display); }
 .panel-totals { margin-top: clamp(14px, 3.1svh, 46px); color: #d9d0bc; font-size: clamp(0.76rem, 2svh, 1.6rem); overflow-wrap: anywhere; }
 .panel-totals span, .stage-totals span { margin-inline: 0.25em; }
 .recent { width: max-content; max-width: 100%; margin: 0.8em auto 0; padding: 0; list-style: none; font-size: clamp(0.72rem, 1.55svh, 1.25rem); }
@@ -142,6 +143,8 @@ button.danger { border-color: var(--danger); }
 .group-entrance .group-panel:nth-child(2) { animation-delay: 85ms; }
 .group-entrance .group-panel:nth-child(3) { animation-delay: 170ms; }
 .group-entrance .group-panel:nth-child(4) { animation-delay: 255ms; }
+.group-entrance .group-panel:nth-child(5) { animation-delay: 340ms; }
+.group-entrance .group-panel:nth-child(6) { animation-delay: 425ms; }
 @keyframes group-entrance {
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
@@ -160,11 +163,12 @@ button.danger { border-color: var(--danger); }
 .record-group h2 { text-align: center; font-size: clamp(1.9rem, 3.1vw, 3rem); overflow-wrap: anywhere; margin-bottom: 8px; }
 .record-metrics.compact { border-block: 0; padding: 0 0 10px; }
 .record-metrics.compact dd { font-size: clamp(1.35rem, 2vw, 2.35rem); }
-.summary-groups { margin: 9px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.summary-groups li { flex: 1 1 120px; max-width: 250px; padding: 7px 12px; display: grid; text-align: center; gap: 4px; overflow-wrap: anywhere; font-size: 0.92rem; }
-.summary-groups li + li { border-inline-start: 1px solid var(--line); }
-.summary-groups li strong { font: 500 clamp(1.35rem, 2vw, 2.2rem)/1 var(--display); }
-.summary-groups li[aria-current] { color: var(--gold-light); }
+.summary-winner { color: var(--gold-light); font-size: clamp(1rem, 2.5svh, 1.8rem); overflow-wrap: anywhere; }
+.summary-results { max-width: 1280px; margin: 12px auto; font-size: clamp(0.75rem, 2svh, 1.5rem); }
+.summary-results tbody th { color: var(--text); font-size: inherit; }
+.summary-results td:last-child { color: var(--gold-light); font-weight: 700; }
+.summary-purchases summary { cursor: pointer; color: var(--gold-light); text-align: center; }
+.summary-purchases section { margin-top: 18px; }
 .ledger { width: 100%; border-collapse: collapse; }
 .ledger th, .ledger td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .ledger th { color: var(--gold-light); font-size: 0.83rem; }
@@ -269,6 +273,7 @@ dialog .inline-actions { justify-content: end; }
   .stage-totals { margin-top: 15px; }
 }
 @media (max-width: 480px) {
+  .summary-results th, .summary-results td { padding-inline: 3px; }
   .stage-side { overflow-wrap: anywhere; letter-spacing: 0.06em; }
   .stage-utilities { gap: 4px; }
   .stage-utilities a { min-height: 44px; display: inline-grid; place-items: center; }

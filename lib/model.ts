@@ -1,9 +1,10 @@
 export const modes = ['LIVE', 'HISTORY', 'SUMMARY'] as const;
 export type Mode = typeof modes[number];
+export const LIVE_GROUPS_PER_PAGE = 6;
 export type Phase = 'SETUP' | 'READY' | 'LIVE' | 'SOLD' | 'FINISHED';
-export type Lot = { id: string; number: number; label: string };
+export type Lot = { id: string; number: number; label: string; openingBid?: number | null };
 export type Group = { id: string; name: string; balance: number; bid: number };
-export type Purchase = { id: string; lot: Lot; groupId: string; price: number; completedAt: string };
+export type Purchase = { id: string; lot: Lot; groupId: string; price: number; completedAt: string; marketValue?: number };
 export type Sale = Purchase & { before: number; after: number; bids: Record<string, number>; reversedAt: string | null };
 export type GameEvent = { id: string; type: 'opening' | 'sold' | 'closing' | 'correction'; saleId?: string };
 export type Snapshot = {
@@ -34,14 +35,14 @@ export function highestBid(groups: Group[]) {
 }
 
 export function accounting(state: Snapshot) {
-  const byGroup = new Map(state.groups.map(group => [group.id, { purchases: [] as Purchase[], spent: 0, highest: 0 }]));
+  const byGroup = new Map(state.groups.map(group => [group.id, { purchases: [] as Purchase[], spent: 0, marketValue: 0 }]));
   let sales = 0;
   let highest = 0;
   for (const purchase of state.purchases) {
     const group = byGroup.get(purchase.groupId)!;
     group.purchases.push(purchase);
     group.spent += purchase.price;
-    group.highest = Math.max(group.highest, purchase.price);
+    group.marketValue += purchase.marketValue ?? 0;
     sales += purchase.price;
     highest = Math.max(highest, purchase.price);
   }
@@ -50,7 +51,8 @@ export function accounting(state: Snapshot) {
 }
 
 export function pagesFor(state: Snapshot, mode: Mode) {
-  if (mode === 'LIVE') return Math.max(1, Math.ceil(state.groups.length / 4));
+  if (mode === 'LIVE') return Math.max(1, Math.ceil(state.groups.length / LIVE_GROUPS_PER_PAGE));
+  if (mode === 'SUMMARY') return 1;
   const { byGroup } = accounting(state);
   return Math.max(1, state.groups.reduce((count, group) =>
     count + Math.max(1, Math.ceil(byGroup.get(group.id)!.purchases.length / 6)), 0));

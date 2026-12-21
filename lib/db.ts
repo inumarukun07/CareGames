@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { postgresDatabase, sqliteDatabase, tursoDatabase, type Database, type Queries } from './database';
 import type { Mutation } from './actions';
-import { highestBid, ordinal, pagesFor, type AdminSnapshot, type GameEvent, type Group, type Lot, type Mode, type Phase, type Snapshot } from './model';
+import { auctionProducts } from './auction-products';
+import { highestBid, LIVE_GROUPS_PER_PAGE, money, ordinal, pagesFor, type AdminSnapshot, type GameEvent, type Group, type Lot, type Mode, type Phase, type Snapshot } from './model';
 
 export class GameError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -48,7 +49,7 @@ function makeStore(database: Database) {
   function transaction<T>(fn: (db: Queries) => Promise<T>, write = true) {
     initialization ??= database.transaction(async db => {
       if (!(await db.get('SELECT id FROM sessions WHERE archived_at IS NULL'))) {
-        await newSession(db, Array.from({ length: 4 }, (_, index) => 'Group ' + ordinal(index + 1)), 10000);
+        await newSession(db, Array.from({ length: 4 }, (_, index) => 'Group ' + ordinal(index + 1)), 10_000_000);
       }
     }).catch(error => {
       initialization = undefined;
@@ -63,14 +64,24 @@ function makeStore(database: Database) {
     const session = await db.get('SELECT * FROM sessions WHERE archived_at IS NULL') as unknown as Session;
     const { value: version } = await db.get('SELECT value FROM revision WHERE id=1') as { value: number };
     const groups = await db.all('SELECT id,name,balance,bid FROM groups WHERE session_id=? ORDER BY position', session.id) as unknown as Group[];
-    const lots = await db.all('SELECT id,number,label FROM lots WHERE session_id=? AND discarded_at IS NULL ORDER BY number', session.id) as unknown as Lot[];
+    const lotRows = await db.all(`SELECT lots.id, number, label, opening_bid, market_value
+      FROM lots LEFT JOIN lot_products ON lot_products.lot_id=lots.id
+      WHERE session_id=? AND discarded_at IS NULL ORDER BY number`, session.id) as unknown as
+      (Pick<Lot, 'id' | 'number' | 'label'> & { opening_bid: number | null; market_value: number | null })[];
+    const lots: Lot[] = lotRows.map(({ id, number, label, opening_bid, market_value }) =>
+      market_value === null ? { id, number, label } : { id, number, label, openingBid: opening_bid });
+    const marketByLot = new Map(lotRows.map(row => [row.id, row.market_value]));
     const lotById = new Map(lots.map(lot => [lot.id, lot]));
     const rows = await db.all(`SELECT sales.* FROM sales JOIN lots ON lots.id=sales.lot_id
       WHERE sales.session_id=? ${admin ? '' : 'AND sales.reversed_at IS NULL'}
       ORDER BY lots.number, sales.completed_at, sales.id`, session.id) as unknown as SaleRow[];
-    const purchases = rows.filter(row => !row.reversed_at).map(row => ({
-      id: row.id, lot: lotById.get(row.lot_id)!, groupId: row.group_id, price: row.price, completedAt: row.completed_at,
-    }));
+    const purchases = rows.filter(row => !row.reversed_at).map(row => {
+      const marketValue = session.phase === 'FINISHED' ? marketByLot.get(row.lot_id) : undefined;
+      return {
+        id: row.id, lot: lotById.get(row.lot_id)!, groupId: row.group_id, price: row.price, completedAt: row.completed_at,
+        ...(marketValue != null && { marketValue }),
+      };
+    });
     const eventRow = session.event_id && await db.get('SELECT id, type, payload FROM events WHERE id=?', session.event_id);
     const event = eventRow ? { id: eventRow.id, type: eventRow.type, saleId: JSON.parse(String(eventRow.payload)).saleId } as GameEvent : null;
     const state: Snapshot = { id: session.id, phase: session.phase, budget: session.budget, mode: session.mode, page: session.page,
@@ -112,7 +123,11 @@ function makeStore(database: Database) {
       const prepareLot = async (number: number) => {
         if (!Number.isSafeInteger(number)) throw invalid('Lot number is outside the supported numeric range.');
         const nextId = randomUUID();
-        await db.run('INSERT INTO lots(id,session_id,number,created_at) VALUES(?,?,?,?)', nextId, id, number, now());
+        const product = auctionProducts[number - 1];
+        await db.run('INSERT INTO lots(id,session_id,number,label,created_at) VALUES(?,?,?,?,?)',
+          nextId, id, number, product?.label ?? '', now());
+        if (product) await db.run('INSERT INTO lot_products(lot_id,opening_bid,market_value) VALUES(?,?,?)',
+          nextId, product.openingBid, product.marketValue);
         await db.run('UPDATE groups SET bid=0 WHERE session_id=?', id);
         await db.run("UPDATE sessions SET lot_id=?,phase='READY' WHERE id=?", nextId, id);
       };
@@ -125,6 +140,9 @@ function makeStore(database: Database) {
         case 'setup':
         case 'start':
           requirePhase('SETUP');
+          if (action.type === 'start' && action.budget < (auctionProducts[0].openingBid ?? 0)) {
+            throw invalid('Each group needs at least ' + money(auctionProducts[0].openingBid!) + ' to bid on Lot 01.');
+          }
           await setGroups(db, id, action.names, action.budget);
           if (action.type === 'start') {
             await prepareLot(1);
@@ -134,13 +152,22 @@ function makeStore(database: Database) {
           break;
         case 'open':
           requirePhase('READY');
+          if (lot?.openingBid === null) throw invalid('Set the opening bid before opening this lot.');
           await db.run('UPDATE lots SET started_at=? WHERE id=?', now(), lot!.id);
           await setPhase('LIVE');
+          break;
+        case 'opening-bid':
+          requirePhase('READY');
+          if (lot?.openingBid !== null) throw invalid('This lot already has an opening bid.');
+          await db.run('UPDATE lot_products SET opening_bid=? WHERE lot_id=?', action.amount, lot.id);
           break;
         case 'bid': {
           requirePhase('LIVE');
           const group = getGroup(action.groupId);
           if (action.amount > group.balance) throw invalid('Bid cannot exceed the group’s remaining balance.');
+          if (action.amount > 0 && action.amount < (lot?.openingBid ?? 0)) {
+            throw invalid('Bid must be at least ' + money(lot!.openingBid!) + '.');
+          }
           await db.run('UPDATE groups SET bid=? WHERE id=?', action.amount, group.id);
           break;
         }
@@ -156,7 +183,7 @@ function makeStore(database: Database) {
           await db.run('INSERT INTO sales VALUES(?,?,?,?,?,?,?,?,?,NULL)', saleId, id, lot!.id, winner.id, amount, winner.balance, after, JSON.stringify(bids), now());
           await db.run('UPDATE groups SET balance=? WHERE id=?', after, winner.id);
           await setPhase('SOLD');
-          await presentation('LIVE', Math.floor(state.groups.indexOf(winner) / 4));
+          await presentation('LIVE', Math.floor(state.groups.indexOf(winner) / LIVE_GROUPS_PER_PAGE));
           await recordEvent('sold', { saleId, lotId: lot!.id, groupId: winner.id, name: winner.name, amount, before: winner.balance, after });
           break;
         }

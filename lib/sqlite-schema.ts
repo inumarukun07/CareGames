@@ -18,6 +18,11 @@ export const sqliteSchema = `
       label TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, started_at TEXT, discarded_at TEXT
     );
     CREATE UNIQUE INDEX IF NOT EXISTS lot_number ON lots(session_id,number) WHERE discarded_at IS NULL;
+    CREATE TABLE IF NOT EXISTS lot_products (
+      lot_id TEXT PRIMARY KEY REFERENCES lots(id),
+      opening_bid INTEGER CHECK(opening_bid>0),
+      market_value INTEGER NOT NULL CHECK(market_value>0)
+    );
     CREATE TABLE IF NOT EXISTS sales (
       id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id), lot_id TEXT NOT NULL REFERENCES lots(id),
       group_id TEXT NOT NULL REFERENCES groups(id), price INTEGER NOT NULL CHECK(price>0),
