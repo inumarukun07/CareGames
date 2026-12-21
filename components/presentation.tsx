@@ -9,7 +9,7 @@ import { useSnapshot } from '../lib/sync';
 import { AuctionSound } from './auction-sound';
 import { Money, Wordmark } from './ui';
 
-const productName = (lot: Lot) => lot.label || lotName(lot);
+const productName = (lot: Lot) => 'Lot ' + String(lot.number).padStart(2, '0');
 
 function Ledger({ purchases, revealMarket = false }: { purchases: Purchase[]; revealMarket?: boolean }) {
   return purchases.length ? <table className="ledger"><thead><tr><th scope="col">Lot</th><th scope="col">Winning bid</th>

@@ -86,7 +86,7 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await expect(projector.locator('.hero-money')).toHaveText('$2,500,000');
   await phone.getByRole('button', { name: 'Start auction' }).click();
   await expect(projector.getByText('Live bidding', { exact: false })).toBeVisible();
-  await expect(projector.getByRole('heading', { name: 'Liontin Rose Titanic', exact: true })).toBeVisible();
+  await expect(projector.getByRole('heading', { name: 'Lot 01', exact: true })).toBeVisible();
   for (const [width, height] of sizes) {
     await projector.setViewportSize({ width, height });
     await capture(projector, 'live-' + width + 'x' + height, width >= 1280);
@@ -130,7 +130,7 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await expect(projector.getByRole('heading', { name: 'Purchase history' })).toBeVisible();
   await confirm(phone, 'Close auction');
   await expect(projector.getByTestId('ceremony')).toContainText('SOLD');
-  await expect(projector.getByTestId('ceremony').getByText('Liontin Rose Titanic', { exact: true })).toBeVisible();
+  await expect(projector.getByTestId('ceremony').getByText('Lot 01', { exact: true })).toBeVisible();
   await projector.waitForTimeout(1800);
   await capture(projector, 'sold-1920x1080', true);
   const hydrated = await projectorContext.newPage();
@@ -154,7 +154,7 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await phone.getByRole('button', { name: 'History', exact: true }).click();
   await expect(projector.getByRole('heading', { name: 'Purchase history' })).toBeVisible();
   await phone.getByRole('button', { name: 'Next page' }).click();
-  await expect(projector.getByText('Liontin Rose Titanic', { exact: true })).toBeVisible();
+  await expect(projector.getByText('Lot 01', { exact: true })).toBeVisible();
   await expect(projector.getByRole('columnheader', { name: 'Market value', exact: true })).toHaveCount(0);
   const records = await projectorContext.newPage();
   await records.setViewportSize({ width: 1280, height: 720 });
@@ -237,7 +237,7 @@ test('runs the auction across an admin phone and an independent projector', asyn
     await expect(projector.locator('.group-panel').last()).toHaveCSS('opacity', '1');
     await capture(projector, 'groups-' + count + '-1920x1080', true);
     if (count === 6) {
-      await expect(projector.getByRole('heading', { name: 'Liontin Rose Titanic', exact: true })).toBeVisible();
+      await expect(projector.getByRole('heading', { name: 'Lot 01', exact: true })).toBeVisible();
       await projector.setViewportSize({ width: 1280, height: 720 });
       for (const panel of await projector.locator('.group-panel').all()) await expect(panel).toBeInViewport({ ratio: 1 });
       await projector.setViewportSize({ width: 1920, height: 1080 });

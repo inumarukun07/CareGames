@@ -4,7 +4,7 @@ import type { Snapshot } from '../../lib/model';
 type AudioTraceWindow = Window & { soundTest?: { notes: number[]; context?: AudioContext } };
 
 test('plays auction cues once and stops audio when muted', async ({ page }) => {
-  const lot = { id: 'rose', number: 1, label: 'Liontin Rose Titanic', openingBid: 2_500_000 };
+  const lot = { id: 'rose', number: 1, label: 'Lot 01', openingBid: 2_500_000 };
   let state: Snapshot = {
     id: 'sound-test', version: 1, phase: 'READY', budget: 10_000_000, mode: 'LIVE', page: 0, event: null, lot,
     groups: [{ id: 'diamond', name: 'Diamond', balance: 10_000_000, bid: 0 }], purchases: [],
@@ -56,7 +56,7 @@ test('plays auction cues once and stops audio when muted', async ({ page }) => {
   await expectCue([110, 147, 196, 392, 523, 659, 784]);
   await expect(page.locator('.balance')).toHaveText('$10,000,000');
 
-  change({ phase: 'READY', lot: { id: 'bandana', number: 2, label: 'Bandana Jungkook' } });
+  change({ phase: 'READY', lot: { id: 'bandana', number: 2, label: 'Lot 02' } });
   await expectCue([330, 494]);
   change({ phase: 'FINISHED', mode: 'SUMMARY', event: { id: 'closing', type: 'closing' } });
   await expectCue([262, 330, 392, 523, 659, 784, 1047]);
