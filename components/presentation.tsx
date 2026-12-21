@@ -9,12 +9,16 @@ import { useSnapshot } from '../lib/sync';
 import { AuctionSound } from './auction-sound';
 import { Money, Wordmark } from './ui';
 
-const productName = (lot: Lot) => 'Lot ' + String(lot.number).padStart(2, '0');
+const lotLabel = (lot: Lot) => 'Lot ' + String(lot.number).padStart(2, '0');
+const productName = (lot: Lot) => lot.label || lotLabel(lot);
 
-function Ledger({ purchases, revealMarket = false }: { purchases: Purchase[]; revealMarket?: boolean }) {
+function Ledger({ purchases, revealMarket = false, showProductName = false }: {
+  purchases: Purchase[]; revealMarket?: boolean; showProductName?: boolean;
+}) {
+  const label = (lot: Lot) => showProductName ? productName(lot) : lotLabel(lot);
   return purchases.length ? <table className="ledger"><thead><tr><th scope="col">Lot</th><th scope="col">Winning bid</th>
     {revealMarket && <th scope="col">Market value</th>}</tr></thead>
-    <tbody>{purchases.map(sale => <tr key={sale.id}><td>{productName(sale.lot)}</td><td>{money(sale.price)}</td>
+    <tbody>{purchases.map(sale => <tr key={sale.id}><td>{label(sale.lot)}</td><td>{money(sale.price)}</td>
       {revealMarket && <td>{sale.marketValue === undefined ? '—' : money(sale.marketValue)}</td>}</tr>)}</tbody>
   </table> : <p className="muted empty">No purchases yet</p>;
 }
@@ -34,7 +38,7 @@ function Live({ state, page, heldSale, entrance }: { state: Snapshot; page: numb
   return <>
     <section className="bid-hero" aria-label="Auction status">
       <h1 className={catalogLot && !sale && state.phase !== 'FINISHED' ? 'lot-title' : undefined}>
-        {awaiting ? 'Auction Ready' : state.phase === 'FINISHED' ? 'Auction Complete' : sale ? 'Sold' : state.lot && productName(state.lot)}</h1>
+        {awaiting ? 'Auction Ready' : state.phase === 'FINISHED' ? 'Auction Complete' : sale ? 'Sold' : state.lot && lotLabel(state.lot)}</h1>
       <p>{awaiting ? 'Bidding will begin when the host is ready.' : sale && winner ? 'Sold to ' + winner.name
         : state.phase === 'LIVE' ? 'Live Bidding' : state.phase === 'READY' ? 'Bidding will begin when the host is ready.' : ''}</p>
     </section>
@@ -59,7 +63,7 @@ function Live({ state, page, heldSale, entrance }: { state: Snapshot; page: numb
             <div><dt>{sale ? 'Final bid' : 'Current bid'}</dt><dd className="group-bid"><Money value={group.bid} /></dd></div>
           </dl>
           {purchases.length > 0 && <ul className="recent" aria-label="Recent purchases">{purchases.slice(-3).reverse().map(purchase =>
-            <li key={purchase.id}><span title={productName(purchase.lot)}>{productName(purchase.lot)}</span><span>{money(purchase.price)}</span></li>)}</ul>}
+            <li key={purchase.id}><span title={lotLabel(purchase.lot)}>{lotLabel(purchase.lot)}</span><span>{money(purchase.price)}</span></li>)}</ul>}
           <p className="panel-totals">{purchases.length} {purchases.length === 1 ? 'lot' : 'lots'}
             <span aria-hidden="true"> · </span>Spent {money(stats.spent - hold)}</p>
         </section>;
@@ -129,12 +133,12 @@ function Summary({ state }: { state: Snapshot }) {
         <td>{money(result.group.balance)}</td><td className="summary-market-value">{money(result.marketValue)}</td>
       </tr>)}</tbody>
     </table>
-    {state.purchases.length > 0 && <details className="record-group summary-purchases">
+    {state.purchases.length > 0 && <details open className="record-group summary-purchases">
       <summary>Purchased lots and market values</summary>
       {state.purchases.some(purchase => purchase.marketValue === undefined) &&
         <p className="muted">Purchases without a recorded market value do not count toward the ranking.</p>}
       {results.filter(result => result.purchases.length > 0).map(({ group, purchases }) => <section key={group.id}>
-        <h2>{group.name}</h2><Ledger purchases={purchases} revealMarket />
+        <h2>{group.name}</h2><Ledger purchases={purchases} revealMarket showProductName />
       </section>)}
     </details>}
   </>;
@@ -146,7 +150,7 @@ function Ceremony({ event, sale, state, reduced }: { event: GameEvent; sale?: Pu
     transition: { delay: reduced ? 0 : delay, duration: reduced ? 0.12 : 0.5 } });
   return <motion.div className="ceremony" data-testid="ceremony" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
     transition={{ duration: reduced ? 0.12 : 0.35 }} role="status" aria-live="polite">
-    {sold && <motion.div {...reveal(0.05)} className="eyebrow">{productName(sale.lot)}</motion.div>}
+    {sold && <motion.div {...reveal(0.05)} className="eyebrow">{lotLabel(sale.lot)}</motion.div>}
     <motion.div className="ceremony-title" {...reveal(0.25)}>{sold ? 'SOLD' : event.type === 'closing' ? 'Auction complete' : <Wordmark large />}</motion.div>
     <motion.div className="hero-rule" aria-hidden="true" initial={{ scaleX: reduced ? 1 : 0 }} animate={{ scaleX: 1 }} transition={{ duration: reduced ? 0 : 0.8 }} />
     {sold && <><motion.div className="ceremony-winner" {...reveal(0.7)}>{state.groups.find(group => group.id === sale.groupId)?.name}</motion.div>
