@@ -4,14 +4,16 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Maximize } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { accounting, highestBid, LIVE_GROUPS_PER_PAGE, lotName, money, pagesFor, type GameEvent, type Mode, type Purchase, type Snapshot } from '../lib/model';
+import { accounting, highestBid, LIVE_GROUPS_PER_PAGE, lotName, money, pagesFor, type GameEvent, type Lot, type Mode, type Purchase, type Snapshot } from '../lib/model';
 import { useSnapshot } from '../lib/sync';
 import { Money, Wordmark } from './ui';
+
+const productName = (lot: Lot) => lot.label || lotName(lot);
 
 function Ledger({ purchases, revealMarket = false }: { purchases: Purchase[]; revealMarket?: boolean }) {
   return purchases.length ? <table className="ledger"><thead><tr><th scope="col">Lot</th><th scope="col">Winning bid</th>
     {revealMarket && <th scope="col">Market value</th>}</tr></thead>
-    <tbody>{purchases.map(sale => <tr key={sale.id}><td>{lotName(sale.lot)}</td><td>{money(sale.price)}</td>
+    <tbody>{purchases.map(sale => <tr key={sale.id}><td>{productName(sale.lot)}</td><td>{money(sale.price)}</td>
       {revealMarket && <td>{sale.marketValue === undefined ? '—' : money(sale.marketValue)}</td>}</tr>)}</tbody>
   </table> : <p className="muted empty">No purchases yet</p>;
 }
@@ -31,7 +33,7 @@ function Live({ state, page, heldSale, entrance }: { state: Snapshot; page: numb
   return <>
     <section className="bid-hero" aria-label="Auction status">
       <h1 className={catalogLot && !sale && state.phase !== 'FINISHED' ? 'lot-title' : undefined}>
-        {awaiting ? 'Auction Ready' : state.phase === 'FINISHED' ? 'Auction Complete' : sale ? 'Sold' : state.lot && lotName(state.lot)}</h1>
+        {awaiting ? 'Auction Ready' : state.phase === 'FINISHED' ? 'Auction Complete' : sale ? 'Sold' : state.lot && productName(state.lot)}</h1>
       <p>{awaiting ? 'Bidding will begin when the host is ready.' : sale && winner ? 'Sold to ' + winner.name
         : state.phase === 'LIVE' ? 'Live Bidding' : state.phase === 'READY' ? 'Bidding will begin when the host is ready.' : ''}</p>
     </section>
@@ -56,7 +58,7 @@ function Live({ state, page, heldSale, entrance }: { state: Snapshot; page: numb
             <div><dt>{sale ? 'Final bid' : 'Current bid'}</dt><dd className="group-bid"><Money value={group.bid} /></dd></div>
           </dl>
           {purchases.length > 0 && <ul className="recent" aria-label="Recent purchases">{purchases.slice(-3).reverse().map(purchase =>
-            <li key={purchase.id}><span title={lotName(purchase.lot)}>{lotName(purchase.lot)}</span><span>{money(purchase.price)}</span></li>)}</ul>}
+            <li key={purchase.id}><span title={productName(purchase.lot)}>{productName(purchase.lot)}</span><span>{money(purchase.price)}</span></li>)}</ul>}
           <p className="panel-totals">{purchases.length} {purchases.length === 1 ? 'lot' : 'lots'}
             <span aria-hidden="true"> · </span>Spent {money(stats.spent - hold)}</p>
         </section>;
@@ -69,6 +71,7 @@ function Live({ state, page, heldSale, entrance }: { state: Snapshot; page: numb
 
 function History({ state, page }: { state: Snapshot; page: number }) {
   const totals = accounting(state);
+  const revealMarket = state.phase === 'FINISHED';
   let start = 0;
   let selected: Snapshot['groups'][number] | undefined;
   for (const group of state.groups) {
@@ -92,8 +95,9 @@ function History({ state, page }: { state: Snapshot; page: number }) {
         <div><dt>Remaining balance</dt><dd>{money(selected.balance)}</dd></div>
         <div><dt>Total spent</dt><dd>{money(stats.spent)}</dd></div>
         <div><dt>Lots acquired</dt><dd>{stats.purchases.length}</dd></div>
+        {revealMarket && <div><dt>Total market value</dt><dd>{money(stats.marketValue)}</dd></div>}
       </dl>
-      <Ledger purchases={stats.purchases.slice((page - start) * 6, (page - start + 1) * 6)} />
+      <Ledger purchases={stats.purchases.slice((page - start) * 6, (page - start + 1) * 6)} revealMarket={revealMarket} />
     </section>}
   </>;
 }
@@ -143,7 +147,7 @@ function Ceremony({ event, sale, state, reduced }: { event: GameEvent; sale?: Pu
     transition: { delay: reduced ? 0 : delay, duration: reduced ? 0.12 : 0.5 } });
   return <motion.div className="ceremony" data-testid="ceremony" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
     transition={{ duration: reduced ? 0.12 : 0.35 }} role="status" aria-live="polite">
-    {sold && <motion.div {...reveal(0.05)} className="eyebrow">{lotName(sale.lot)}</motion.div>}
+    {sold && <motion.div {...reveal(0.05)} className="eyebrow">{productName(sale.lot)}</motion.div>}
     <motion.div className="ceremony-title" {...reveal(0.25)}>{sold ? 'SOLD' : event.type === 'closing' ? 'Auction complete' : <Wordmark large />}</motion.div>
     <motion.div className="hero-rule" aria-hidden="true" initial={{ scaleX: reduced ? 1 : 0 }} animate={{ scaleX: 1 }} transition={{ duration: reduced ? 0 : 0.8 }} />
     {sold && <><motion.div className="ceremony-winner" {...reveal(0.7)}>{state.groups.find(group => group.id === sale.groupId)?.name}</motion.div>
