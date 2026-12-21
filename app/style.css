@@ -76,6 +76,7 @@ button.danger { border-color: var(--danger); }
 .stage-utilities { justify-content: end; }
 .stage-utilities a { font-size: 0.75rem; }
 .fullscreen { border-color: transparent; border-radius: 3px; color: var(--muted); }
+.sound-effects { position: relative; z-index: 16; border-color: transparent; border-radius: 3px; color: var(--muted); }
 .stage-content { flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
 .stage-live .stage-content { justify-content: start; }
 .bid-hero {

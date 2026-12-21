@@ -36,6 +36,8 @@ Local development without Turso credentials continues to use `DATABASE_PATH=data
 3. Connect the phone to the same Wi-Fi or hotspot, open `http://<laptop-ip>:3000/admin`, and sign in with the PIN. If devices cannot reach each other on guest Wi-Fi, use a network that permits local device traffic.
 4. In the admin’s **Display** tab use **Live**, **History**, or **Summary** and the page controls. The laptop follows automatically. Direct read-only links are available at `/history` and `/summary`.
 
+Click **Sound effects** in the projector’s top-right corner to enable or mute audio. Sound starts muted each time the projector page loads.
+
 ## Run an auction
 
 1. Enter one starting balance in USD and edit the group list. A fresh installation starts with four groups and $10,000,000 each. Start with at least two groups and enough per group to meet Lot 01's $2,500,000 opening bid. **Save setup** persists the configuration before the game starts.

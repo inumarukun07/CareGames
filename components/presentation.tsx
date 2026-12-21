@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Maximize } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { accounting, highestBid, LIVE_GROUPS_PER_PAGE, lotName, money, pagesFor, type GameEvent, type Lot, type Mode, type Purchase, type Snapshot } from '../lib/model';
 import { useSnapshot } from '../lib/sync';
+import { AuctionSound } from './auction-sound';
 import { Money, Wordmark } from './ui';
 
 const productName = (lot: Lot) => lot.label || lotName(lot);
@@ -165,6 +166,7 @@ export function Presentation({ direct }: { direct?: Mode }) {
       || (event.type === 'opening' && ['READY', 'LIVE'].includes(state.phase) && mode === 'LIVE')
       || (event.type === 'closing' && state.phase === 'FINISHED' && mode === 'SUMMARY')) ? event : null;
   const sale = active?.saleId ? state?.purchases.find(purchase => purchase.id === active.saleId) : undefined;
+  const heldSale = reduced ? undefined : sale;
 
   useEffect(() => {
     if (!active) return;
@@ -193,13 +195,14 @@ export function Presentation({ direct }: { direct?: Mode }) {
       <div className="stage-side" role="status">{!connected && (state ? 'Reconnecting…' : '')}</div>
       <motion.div initial={{ opacity: 0, y: reduced ? 0 : 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28 }}><Wordmark /></motion.div>
       <div className="stage-utilities">{direct && <Link href="/">Live display</Link>}
+        <AuctionSound state={state} connected={connected} mode={mode} page={page} heldSale={heldSale} />
         {!fullscreen && <button type="button" className="icon-button fullscreen" onClick={toggleFullscreen} aria-label="Enter fullscreen">
           <Maximize size={16} />
         </button>}</div>
     </header>
     {state ? <motion.div className="stage-content" key={mode + '-' + state.id} initial={{ opacity: 0, y: reduced ? 0 : 6 }} animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduced ? 0.12 : 0.26 }}>
-      {mode === 'LIVE' ? <Live state={state} page={page} heldSale={reduced ? undefined : sale}
+      {mode === 'LIVE' ? <Live state={state} page={page} heldSale={heldSale}
         entrance={!reduced && event?.type === 'opening' && dismissed === event.id} /> : mode === 'SUMMARY' ? <Summary state={state} /> : <History state={state} page={page} />}
     </motion.div> : <div className="record-intro"><h1>Connecting to the auction</h1><p className="muted">The display will update when the server is available.</p></div>}
     {paginate && <footer className="stage-footer"><nav aria-label="Presentation pagination">
