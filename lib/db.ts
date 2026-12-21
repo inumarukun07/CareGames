@@ -226,7 +226,6 @@ function makeStore(database: Database) {
           break;
         }
         case 'presentation':
-          if (action.mode === 'SUMMARY') requirePhase('FINISHED');
           await presentation(action.mode, Math.min(action.page, pagesFor(state, action.mode) - 1));
           break;
       }

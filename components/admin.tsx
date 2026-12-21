@@ -195,9 +195,9 @@ function Operations({ state, connected, busy, submit, confirm }: {
       </>}
       {tab === 'display' && <section><h2>Projector display</h2><p className="muted">Select the view shown on the laptop.</p>
         <div className="inline-actions display-options">{modes.map(mode => <button type="button" key={mode} aria-pressed={state.mode === mode}
-          disabled={blocked || mode === 'SUMMARY' && state.phase !== 'FINISHED'}
+          disabled={blocked}
           onClick={() => void submit({ type: 'presentation', mode, page: mode === state.mode ? page : 0 })}>{formatAction[mode]}</button>)}</div>
-        {state.phase !== 'FINISHED' && <p className="muted">To show the summary, choose End game in Settings when no lot is open.</p>}
+        {state.phase !== 'FINISHED' && <p className="muted">Summary shows results so far. End game reveals market values and the winner.</p>}
         <nav className="page-controls" aria-label="Remote presentation pagination">
           <button type="button" aria-label="Previous page" disabled={blocked || page === 0}
             onClick={() => void submit({ type: 'presentation', mode: state.mode, page: page - 1 })}><ChevronLeft size={18} /></button>

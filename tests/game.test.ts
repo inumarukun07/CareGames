@@ -167,7 +167,8 @@ describe('Auction state and accounting', () => {
     const showing = await act({ type: 'presentation', mode: 'HISTORY', page: 99 });
     expect(showing).toMatchObject({ phase: 'LIVE', mode: 'HISTORY', page: 1 });
     expect(showing.groups[0].bid).toBe(2_500_000);
-    await expect(act({ type: 'presentation', mode: 'SUMMARY', page: 0 })).rejects.toThrow();
+    const summary = await act({ type: 'presentation', mode: 'SUMMARY', page: 99 });
+    expect(summary).toMatchObject({ phase: 'LIVE', mode: 'SUMMARY', page: 0, groups: showing.groups });
     expect((await act({ type: 'close' })).mode).toBe('LIVE');
     for (let index = 0; index < 8; index++) {
       await act({ type: 'next' });

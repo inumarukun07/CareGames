@@ -121,6 +121,9 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await groupII.getByRole('button', { name: 'Update' }).click();
   await expect(projector.getByText('Group II is leading')).toBeVisible();
   await phone.getByRole('button', { name: 'Display', exact: true }).click();
+  await phone.getByRole('button', { name: 'Summary', exact: true }).click();
+  await expect(projector.getByRole('heading', { name: 'Auction summary' })).toBeVisible();
+  await expect(projector.getByRole('rowheader')).toHaveCount(4);
   await phone.getByRole('button', { name: 'History', exact: true }).click();
   await expect(projector.getByRole('heading', { name: 'Purchase history' })).toBeVisible();
   await confirm(phone, 'Close auction');
@@ -138,8 +141,11 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await expect(winner.locator('.balance')).toHaveText('$7,000,000');
   await capture(projector, 'settled-1920x1080', true);
   await phone.getByRole('button', { name: 'Display', exact: true }).click();
-  await expect(phone.getByRole('button', { name: 'Summary', exact: true })).toBeDisabled();
-  await expect(phone.getByText('To show the summary, choose End game in Settings when no lot is open.')).toBeVisible();
+  await phone.getByRole('button', { name: 'Summary', exact: true }).click();
+  await expect(projector.getByRole('heading', { name: 'Auction summary' })).toBeVisible();
+  const interim = projector.getByRole('table', { name: 'Group results so far' });
+  await expect(interim.getByRole('row', { name: /^Group II / })).toContainText('$3,000,000');
+  await expect(interim.getByRole('columnheader', { name: 'Total market value' })).toHaveCount(0);
   await phone.getByRole('button', { name: 'History', exact: true }).click();
   await expect(projector.getByRole('heading', { name: 'Purchase history' })).toBeVisible();
   await phone.getByRole('button', { name: 'Next page' }).click();

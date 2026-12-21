@@ -103,17 +103,15 @@ function History({ state, page }: { state: Snapshot; page: number }) {
 }
 
 function Summary({ state }: { state: Snapshot }) {
-  if (state.phase !== 'FINISHED') return <div className="record-intro">
-    <h1>Final summary</h1><p className="muted">Statistics are available once the auction is complete.</p>
-  </div>;
+  const revealMarket = state.phase === 'FINISHED';
   const { byGroup, sales } = accounting(state);
-  const results = state.groups.map(group => ({ group, ...byGroup.get(group.id)! }))
-    .sort((a, b) => b.marketValue - a.marketValue);
+  const results = state.groups.map(group => ({ group, ...byGroup.get(group.id)! }));
+  if (revealMarket) results.sort((a, b) => b.marketValue - a.marketValue);
   const topValue = results[0]?.marketValue ?? 0;
-  const winners = topValue > 0 ? results.filter(result => result.marketValue === topValue) : [];
+  const winners = revealMarket && topValue > 0 ? results.filter(result => result.marketValue === topValue) : [];
   return <>
     <div className="record-intro">
-      <h1>Auction complete</h1>
+      <h1>{revealMarket ? 'Auction complete' : 'Auction summary'}</h1>
       {winners.length > 0 && <p className="summary-winner">
         {winners.length === 1 ? 'Winner' : 'Joint winners'} · {winners.map(({ group }) => group.name).join(', ')}
       </p>}
@@ -122,20 +120,20 @@ function Summary({ state }: { state: Snapshot }) {
       <div><dt>Lots sold</dt><dd>{state.purchases.length}</dd></div><div><dt>Total sales</dt><dd>{money(sales)}</dd></div>
     </dl>
     <table className="ledger summary-results">
-      <caption className="sr-only">Group results ranked by total market value</caption>
+      <caption className="sr-only">{revealMarket ? 'Group results ranked by total market value' : 'Group results so far'}</caption>
       <thead><tr><th scope="col">Group</th><th scope="col">Lots won</th><th scope="col">Total spent</th>
-        <th scope="col">Remaining balance</th><th scope="col">Total market value</th></tr></thead>
+        <th scope="col">Remaining balance</th>{revealMarket && <th scope="col">Total market value</th>}</tr></thead>
       <tbody>{results.map(result => <tr key={result.group.id}>
         <th scope="row">{result.group.name}</th><td>{result.purchases.length}</td><td>{money(result.spent)}</td>
-        <td>{money(result.group.balance)}</td><td>{money(result.marketValue)}</td>
+        <td>{money(result.group.balance)}</td>{revealMarket && <td className="summary-market-value">{money(result.marketValue)}</td>}
       </tr>)}</tbody>
     </table>
     {state.purchases.length > 0 && <details className="record-group summary-purchases">
-      <summary>Purchased lots and market values</summary>
-      {state.purchases.some(purchase => purchase.marketValue === undefined) &&
+      <summary>{revealMarket ? 'Purchased lots and market values' : 'Purchased lots'}</summary>
+      {revealMarket && state.purchases.some(purchase => purchase.marketValue === undefined) &&
         <p className="muted">Purchases without a recorded market value do not count toward the ranking.</p>}
       {results.filter(result => result.purchases.length > 0).map(({ group, purchases }) => <section key={group.id}>
-        <h2>{group.name}</h2><Ledger purchases={purchases} revealMarket />
+        <h2>{group.name}</h2><Ledger purchases={purchases} revealMarket={revealMarket} />
       </section>)}
     </details>}
   </>;
@@ -183,7 +181,7 @@ export function Presentation({ direct }: { direct?: Mode }) {
 
   const count = state ? pagesFor(state, mode) : 1;
   const page = Math.min(direct ? localPage : state?.page ?? 0, count - 1);
-  const paginate = count > 1 && !(mode === 'SUMMARY' && state?.phase !== 'FINISHED');
+  const paginate = count > 1;
   async function toggleFullscreen() {
     try {
       await document.documentElement.requestFullscreen();

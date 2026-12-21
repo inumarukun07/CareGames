@@ -166,7 +166,7 @@ button.danger { border-color: var(--danger); }
 .summary-winner { color: var(--gold-light); font-size: clamp(1rem, 2.5svh, 1.8rem); overflow-wrap: anywhere; }
 .summary-results { max-width: 1280px; margin: 12px auto; font-size: clamp(0.75rem, 2svh, 1.5rem); }
 .summary-results tbody th { color: var(--text); font-size: inherit; }
-.summary-results td:last-child { color: var(--gold-light); font-weight: 700; }
+.summary-results .summary-market-value { color: var(--gold-light); font-weight: 700; }
 .summary-purchases summary { cursor: pointer; color: var(--gold-light); text-align: center; }
 .summary-purchases section { margin-top: 18px; }
 .ledger { width: 100%; border-collapse: collapse; }
