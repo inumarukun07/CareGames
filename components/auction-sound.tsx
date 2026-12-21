@@ -7,12 +7,12 @@ import type { Mode, Purchase, Snapshot } from '../lib/model';
 type Note = [pitch: number, offset: number, duration: number];
 const cues = {
   enabled: [[659, 0, 0.10], [880, 0.08, 0.18]],
-  opening: [[262, 0, 0.22], [392, 0.12, 0.24], [523, 0.26, 0.46]],
-  transition: [[330, 0, 0.10], [494, 0.08, 0.16]],
-  bid: [[784, 0, 0.09], [1047, 0.08, 0.13]],
-  cash: [[1175, 0, 0.09], [1568, 0.07, 0.11], [2093, 0.14, 0.14]],
-  sold: [[147, 0, 0.09], [82, 0, 0.12], [523, 0.7, 0.25], [659, 0.82, 0.25], [784, 0.94, 0.32]],
-  final: [[392, 0, 0.25], [523, 0.16, 0.25], [659, 0.32, 0.25], [784, 0.48, 0.52], [1047, 0.48, 0.42]],
+  opening: [[196, 0, 0.34], [262, 0.12, 0.42], [330, 0.28, 0.48], [392, 0.46, 0.64], [523, 0.7, 0.9]],
+  transition: [[262, 0, 0.16], [330, 0.12, 0.18], [494, 0.24, 0.28], [659, 0.38, 0.34]],
+  bid: [[523, 0, 0.14], [659, 0.10, 0.16], [784, 0.22, 0.22], [1047, 0.38, 0.30]],
+  cash: [[784, 0, 0.13], [988, 0.09, 0.16], [1175, 0.2, 0.20], [1568, 0.34, 0.28]],
+  sold: [[110, 0, 0.18], [147, 0.18, 0.18], [196, 0.36, 0.22], [392, 0.78, 0.30], [523, 0.94, 0.32], [659, 1.10, 0.38], [784, 1.28, 0.56]],
+  final: [[262, 0, 0.30], [330, 0.18, 0.32], [392, 0.36, 0.34], [523, 0.56, 0.38], [659, 0.76, 0.46], [784, 0.98, 0.62], [1047, 1.2, 0.82]],
 } satisfies Record<string, Note[]>;
 
 function playCue(context: AudioContext, cue: keyof typeof cues, delay = 0) {
@@ -40,13 +40,20 @@ export function AuctionSound({ state, mode, page, heldSale, connected }: Omit<Fr
   state: Snapshot | null; connected: boolean;
 }) {
   const audio = useRef<AudioContext | null>(null);
+  const background = useRef<HTMLAudioElement | null>(null);
   const previous = useRef<Frame | null>(null);
   const [status, setStatus] = useState<'off' | 'on' | 'unavailable'>('off');
 
   useEffect(() => () => {
     const context = audio.current;
     audio.current = null;
+    const music = background.current;
+    background.current = null;
     if (context) void context.close().catch(() => {});
+    if (music) {
+      music.pause();
+      music.currentTime = 0;
+    }
   }, []);
 
   useEffect(() => {
@@ -96,12 +103,20 @@ export function AuctionSound({ state, mode, page, heldSale, connected }: Omit<Fr
       audio.current = context;
       await context.resume();
       if (audio.current !== context) return;
+      const music = new Audio('/auction-backsound.mp3');
+      music.loop = true;
+      music.volume = 0.18;
+      background.current = music;
+      await music.play();
       playCue(context, 'enabled');
       setStatus('on');
     } catch {
       if (context && audio.current !== context) return;
       audio.current = null;
+      const music = background.current;
+      background.current = null;
       if (context) void context.close().catch(() => {});
+      if (music) music.pause();
       setStatus('unavailable');
     }
   }
