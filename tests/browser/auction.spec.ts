@@ -124,6 +124,8 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await phone.getByRole('button', { name: 'Summary', exact: true }).click();
   await expect(projector.getByRole('heading', { name: 'Auction summary' })).toBeVisible();
   await expect(projector.getByRole('rowheader')).toHaveCount(4);
+  await expect(projector.getByRole('columnheader', { name: 'Total market value' })).toBeVisible();
+  await expect(projector.getByRole('cell', { name: '$25,000,000', exact: true })).toHaveCount(0);
   await phone.getByRole('button', { name: 'History', exact: true }).click();
   await expect(projector.getByRole('heading', { name: 'Purchase history' })).toBeVisible();
   await confirm(phone, 'Close auction');
@@ -143,9 +145,12 @@ test('runs the auction across an admin phone and an independent projector', asyn
   await phone.getByRole('button', { name: 'Display', exact: true }).click();
   await phone.getByRole('button', { name: 'Summary', exact: true }).click();
   await expect(projector.getByRole('heading', { name: 'Auction summary' })).toBeVisible();
-  const interim = projector.getByRole('table', { name: 'Group results so far' });
-  await expect(interim.getByRole('row', { name: /^Group II / })).toContainText('$3,000,000');
-  await expect(interim.getByRole('columnheader', { name: 'Total market value' })).toHaveCount(0);
+  const interim = projector.getByRole('table', { name: 'Group results ranked by total market value' });
+  const interimLeader = interim.getByRole('row', { name: /^Group II / });
+  await expect(interim.getByRole('rowheader').first()).toHaveText('Group II');
+  await expect(interimLeader.getByRole('cell', { name: '$3,000,000', exact: true })).toBeVisible();
+  await expect(interimLeader.getByRole('cell', { name: '$25,000,000', exact: true })).toBeVisible();
+  await expect(projector.getByText('Leading so far · Group II', { exact: true })).toBeVisible();
   await phone.getByRole('button', { name: 'History', exact: true }).click();
   await expect(projector.getByRole('heading', { name: 'Purchase history' })).toBeVisible();
   await phone.getByRole('button', { name: 'Next page' }).click();

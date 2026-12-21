@@ -76,7 +76,7 @@ function makeStore(database: Database) {
       WHERE sales.session_id=? ${admin ? '' : 'AND sales.reversed_at IS NULL'}
       ORDER BY lots.number, sales.completed_at, sales.id`, session.id) as unknown as SaleRow[];
     const purchases = rows.filter(row => !row.reversed_at).map(row => {
-      const marketValue = session.phase === 'FINISHED' ? marketByLot.get(row.lot_id) : undefined;
+      const marketValue = marketByLot.get(row.lot_id);
       return {
         id: row.id, lot: lotById.get(row.lot_id)!, groupId: row.group_id, price: row.price, completedAt: row.completed_at,
         ...(marketValue != null && { marketValue }),

@@ -38,7 +38,7 @@ Use champagne lettering and a light warm wash for a leading group, along with a 
 
 ### History and final summary
 
-Retain direct and remote access. Use large serif headings, generous spacing, hairlines and open rows for transactions and statistics. History shows each group's purchases and winning bids with pagination. Once the game ends, Summary ranks all groups together by total market value and lists market values for their purchases.
+Retain direct and remote access. Use large serif headings, generous spacing, hairlines and open rows for transactions and statistics. History shows each group's purchases and winning bids with pagination. During and after the game, Summary ranks all groups together by the total market value of completed purchases and lists market values for those purchases.
 
 ### Mobile admin
 

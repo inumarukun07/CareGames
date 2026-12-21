@@ -28,7 +28,7 @@ async function sell(index = 0, amount?: number) {
 }
 
 describe('Auction state and accounting', () => {
-  it('applies the catalog in order and reveals market values only after finishing', async () => {
+  it('applies the catalog in order and counts market values after each sale', async () => {
     const names = Array.from({ length: 7 }, (_, index) => 'Team ' + (index + 1));
     let state = await start(names, 100_000_000);
     expect(state.lot).toMatchObject({ number: 1, label: 'Liontin Rose Titanic', openingBid: 2_500_000 });
@@ -45,10 +45,13 @@ describe('Auction state and accounting', () => {
       expect(state.page).toBe(number === 1 ? 0 : 1);
       if (number < 30) state = await act({ type: 'next' });
     }
-    expect((await store.publicState()).purchases.every(purchase => !('marketValue' in purchase))).toBe(true);
+    const interim = await store.publicState();
+    expect(interim.phase).toBe('SOLD');
+    expect(interim.purchases[0]).toMatchObject({ price: 2_500_000, marketValue: 25_000_000 });
     const finished = await act({ type: 'end' });
     expect(pagesFor(finished, 'SUMMARY')).toBe(1);
     const results = await store.publicState();
+    expect(results.purchases).toEqual(interim.purchases);
     expect(results.purchases[0]).toMatchObject({ price: 2_500_000, marketValue: 25_000_000 });
     expect(results.purchases[18]).toMatchObject({ price: 175_000, marketValue: 1_000_000 });
     expect(results.purchases[29]).toMatchObject({ price: 750_000, marketValue: 1_500_000 });
@@ -136,6 +139,7 @@ describe('Auction state and accounting', () => {
       [10_000_000, 2_700_000], [10_000_000, 2_600_000], [10_000_000, 0], [10_000_000, 0],
     ]);
     expect(restored.purchases).toEqual([]);
+    expect(accounting(restored).byGroup.get(restored.groups[0].id)?.marketValue).toBe(0);
     expect(restored.audit[0].reversedAt).toBeTruthy();
     const resold = await act({ type: 'close' });
     expect(resold.purchases[0].id).not.toBe(saleId);

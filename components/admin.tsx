@@ -197,7 +197,7 @@ function Operations({ state, connected, busy, submit, confirm }: {
         <div className="inline-actions display-options">{modes.map(mode => <button type="button" key={mode} aria-pressed={state.mode === mode}
           disabled={blocked}
           onClick={() => void submit({ type: 'presentation', mode, page: mode === state.mode ? page : 0 })}>{formatAction[mode]}</button>)}</div>
-        {state.phase !== 'FINISHED' && <p className="muted">Summary shows results so far. End game reveals market values and the winner.</p>}
+        {state.phase !== 'FINISHED' && <p className="muted">Summary ranks groups by the market value of their completed purchases.</p>}
         <nav className="page-controls" aria-label="Remote presentation pagination">
           <button type="button" aria-label="Previous page" disabled={blocked || page === 0}
             onClick={() => void submit({ type: 'presentation', mode: state.mode, page: page - 1 })}><ChevronLeft size={18} /></button>
